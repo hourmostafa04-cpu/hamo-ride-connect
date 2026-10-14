@@ -15,6 +15,7 @@ import {
   type ChatMessage,
 } from "@/lib/hamoula-chat";
 import { useAppLanguage } from "@/lib/app-language";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -54,6 +55,7 @@ function ChatPage() {
   const [text, setText] = useState("");
   const [recording, setRecording] = useState(false);
   const [sending, setSending] = useState(false);
+  const [serverAllowed, setServerAllowed] = useState<boolean | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const myPhone = phoneKey(account?.phone ?? "");
@@ -71,7 +73,33 @@ function ChatPage() {
   const isShipper = Boolean(myPhone) && account?.role === "shipper" && shipperPhone === myPhone;
   const isDriver =
     Boolean(myPhone) && account?.role === "driver" && acceptedBid?.driverId === driverKey;
-  const allowed = Boolean(load) && (isShipper || isDriver);
+  // The local board can be a few seconds behind after a bid is accepted on
+  // the other device. Ask the database for authoritative chat access so the
+  // accepted driver is not incorrectly blocked while local state catches up.
+  useEffect(() => {
+    let cancelled = false;
+    if (!loadId || !account) {
+      setServerAllowed(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+    setServerAllowed(null);
+    void supabase
+      .rpc("can_access_chat_load", { _load_id: loadId })
+      .then(({ data, error }) => {
+        if (!cancelled) setServerAllowed(!error && data === true);
+      })
+      .catch(() => {
+        if (!cancelled) setServerAllowed(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [account, loadId]);
+
+  const allowed = Boolean(loadId) && (isShipper || isDriver || serverAllowed === true);
+  const checkingAccess = Boolean(loadId && account) && serverAllowed === null && !isShipper && !isDriver;
 
   const counterpart = isShipper
     ? (acceptedBid?.driver ?? (fr ? "Chauffeur" : "السائق"))
@@ -125,7 +153,7 @@ function ChatPage() {
     await push(body, null);
   };
 
-  if (!ready) {
+  if (!ready || checkingAccess) {
     return (
       <PhoneFrame>
         <AppHeader title={fr ? "Chat" : "المحادثة"} showBack />
