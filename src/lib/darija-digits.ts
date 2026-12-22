@@ -39,5 +39,8 @@ export function digitizeSpokenNumbers(text: string): string {
     const tail = /[.,،؟!?:;]+$/.exec(parts[endPart] ?? "")?.[0] ?? "";
     parts.splice(startPart, endPart - startPart + 1, `${num.value}${tail}`);
   }
-  return parts.join("").replace(/[ \t]{2,}/g, " ").trim();
+  return parts
+    .join("")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
 }

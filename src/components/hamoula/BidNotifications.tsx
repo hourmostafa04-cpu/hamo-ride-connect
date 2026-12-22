@@ -45,10 +45,15 @@ export function BidNotifications() {
         if (!prefs.bidAnswers) continue;
         playSfx("success");
         buzz(60);
-        toast.success(fr ? "L'expéditeur a accepté votre offre ✅" : "مول السلعة قبل العرض ديالك ✅", {
-          description: fr ? `${b.price} MAD · allez au point de chargement` : `${b.price} درهم · سير دابا لنقطة التحميل`,
-          duration: 6000,
-        });
+        toast.success(
+          fr ? "L'expéditeur a accepté votre offre ✅" : "مول السلعة قبل العرض ديالك ✅",
+          {
+            description: fr
+              ? `${b.price} MAD · allez au point de chargement`
+              : `${b.price} درهم · سير دابا لنقطة التحميل`,
+            duration: 6000,
+          },
+        );
         if (profile.role === "driver" && path === "/driver") {
           // نفتحو الرحلة المقبولة بالضبط — ماشي آخر رحلة قديمة.
           openTrip(b.loadId);
@@ -59,7 +64,9 @@ export function BidNotifications() {
         playSfx("error");
         buzz(60);
         toast.error(fr ? "L'expéditeur a refusé votre offre ❌" : "مول السلعة رفض العرض ديالك ❌", {
-          description: fr ? `${b.price} MAD · essayez une autre offre` : `${b.price} درهم · جرب عرض آخر`,
+          description: fr
+            ? `${b.price} MAD · essayez une autre offre`
+            : `${b.price} درهم · جرب عرض آخر`,
           duration: 6000,
         });
       } else if (b.shipperReply) {
@@ -67,12 +74,23 @@ export function BidNotifications() {
         playSfx("incoming");
         buzz(60);
         toast(fr ? "Réponse de l'expéditeur 🎤" : "وصلك رد من مول السلعة 🎤", {
-          description: b.shipperReply.transcript || (fr ? "Nouveau message vocal" : "رسالة صوتية جديدة"),
+          description:
+            b.shipperReply.transcript || (fr ? "Nouveau message vocal" : "رسالة صوتية جديدة"),
           duration: 6000,
         });
       }
     }
-  }, [myBids, profile.role, ready, navigate, openTrip, path, prefs.bidAnswers, prefs.voiceReplies, fr]);
+  }, [
+    myBids,
+    profile.role,
+    ready,
+    navigate,
+    openTrip,
+    path,
+    prefs.bidAnswers,
+    prefs.voiceReplies,
+    fr,
+  ]);
 
   return null;
 }

@@ -14,7 +14,7 @@ export function bearingDeg(a: LatLng, b: LatLng) {
   const x =
     Math.cos(toRad(a.lat)) * Math.sin(toRad(b.lat)) -
     Math.sin(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.cos(toRad(b.lng - a.lng));
-  return (((Math.atan2(y, x) * 180) / Math.PI) + 360) % 360;
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
 /** Small jitter so consecutive fixes look like real GPS noise, not a ruler line. */

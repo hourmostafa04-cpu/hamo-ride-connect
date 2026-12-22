@@ -25,7 +25,7 @@ function localParse(text: string): SmartParsed {
   };
 }
 
-const pick = <T,>(ai: T | null, local: T | null): T | null => (ai !== null ? ai : local);
+const pick = <T>(ai: T | null, local: T | null): T | null => (ai !== null ? ai : local);
 
 /** Parse a spoken sentence; never throws — falls back to the local parsers. */
 export async function smartParse(text: string): Promise<SmartParsed> {

@@ -26,7 +26,6 @@ export type RecorderOptions = {
   onPcm?: (frame: Int16Array) => void;
 };
 
-
 const TARGET_RATE = 16000;
 
 function downsample(input: Float32Array, from: number, to: number): Float32Array {
@@ -196,7 +195,6 @@ export async function startRecording(options: RecorderOptions = {}): Promise<Rec
       onSilence?.();
     }
   };
-
 
   source.connect(processor);
   // Keep the graph alive without echoing the mic back to the speakers.

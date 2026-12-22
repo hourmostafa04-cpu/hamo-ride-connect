@@ -12,7 +12,13 @@ import {
 import type { LatLng } from "@/lib/hamoula-geo";
 import { useAppLanguage } from "@/lib/app-language";
 
-type Suggestion = { key: string; main: string; secondary: string; placeId?: string; point?: LatLng };
+type Suggestion = {
+  key: string;
+  main: string;
+  secondary: string;
+  placeId?: string;
+  point?: LatLng;
+};
 
 /** Location field with full-Morocco places autocomplete (Google Places, server-side key). */
 export default function CityField({
@@ -90,7 +96,11 @@ export default function CityField({
       onPick(place.label || s.main, place.point);
       setOpen(false);
     } catch {
-      toast.error(fr ? "Impossible de récupérer ce lieu — réessayez" : "ما قدرناش نجيبو هاد المكان — عاود جرب");
+      toast.error(
+        fr
+          ? "Impossible de récupérer ce lieu — réessayez"
+          : "ما قدرناش نجيبو هاد المكان — عاود جرب",
+      );
     } finally {
       setResolving(false);
     }
@@ -98,7 +108,11 @@ export default function CityField({
 
   const useMyLocation = () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      toast.error(fr ? "Cet appareil ne prend pas en charge la géolocalisation" : "هاد الهاتف ما كيدعمش تحديد الموقع");
+      toast.error(
+        fr
+          ? "Cet appareil ne prend pas en charge la géolocalisation"
+          : "هاد الهاتف ما كيدعمش تحديد الموقع",
+      );
       return;
     }
     setLocating(true);
@@ -127,13 +141,20 @@ export default function CityField({
       }
       if (err.code === err.TIMEOUT) {
         toast.error(fr ? "Délai dépassé pour obtenir la position" : "ما وصلناش للموقع فالوقت", {
-          description: fr ? "Déplacez-vous vers une zone ouverte puis réessayez." : "خرج لبرا شوية ولا عاود جرب.",
+          description: fr
+            ? "Déplacez-vous vers une zone ouverte puis réessayez."
+            : "خرج لبرا شوية ولا عاود جرب.",
         });
         return;
       }
-      toast.error(fr ? "Impossible d'obtenir votre position maintenant" : "ما قدرناش نجيبو موقعك دابا", {
-        description: fr ? "Vérifiez que le GPS est activé puis réessayez." : "تأكد أن GPS مفعّل وعاود جرب.",
-      });
+      toast.error(
+        fr ? "Impossible d'obtenir votre position maintenant" : "ما قدرناش نجيبو موقعك دابا",
+        {
+          description: fr
+            ? "Vérifiez que le GPS est activé puis réessayez."
+            : "تأكد أن GPS مفعّل وعاود جرب.",
+        },
+      );
     };
     // نطلبو موقع دقيق أولاً، وإلا كنعاودو بدقة عادية (بلا أي موقع تجريبي).
     navigator.geolocation.getCurrentPosition(
@@ -162,7 +183,9 @@ export default function CityField({
       if (!spoken) return;
       onChange(spoken);
       setOpen(true);
-      toast.info(fr ? "Choisissez le lieu dans la liste" : "ختار المكان من اللائحة", { description: spoken });
+      toast.info(fr ? "Choisissez le lieu dans la liste" : "ختار المكان من اللائحة", {
+        description: spoken,
+      });
     },
     onError: (m) => toast.error(m),
   });

@@ -19,8 +19,26 @@ export const MOROCCO_CITIES: CityEntry[] = [
     aliases: ["مراكش", "marrakech", "marrakesh"],
   },
   { label: "فاس", point: { lat: 34.0331, lng: -5.0003 }, aliases: ["فاس", "fes", "fès"] },
-  { label: "مكناس", point: { lat: 33.8935, lng: -5.5473 }, aliases: ["مكناسة", "مكناسه", "meknes", "meknès", "meknas"] },
-  { label: "طنجة", point: { lat: 35.7595, lng: -5.834 }, aliases: ["طنجة", "طنجا", "طنجه", "طنجية", "طنجة العالية", "طنجه العاليه", "tanger", "tangier", "tanja"] },
+  {
+    label: "مكناس",
+    point: { lat: 33.8935, lng: -5.5473 },
+    aliases: ["مكناسة", "مكناسه", "meknes", "meknès", "meknas"],
+  },
+  {
+    label: "طنجة",
+    point: { lat: 35.7595, lng: -5.834 },
+    aliases: [
+      "طنجة",
+      "طنجا",
+      "طنجه",
+      "طنجية",
+      "طنجة العالية",
+      "طنجه العاليه",
+      "tanger",
+      "tangier",
+      "tanja",
+    ],
+  },
   { label: "تطوان", point: { lat: 35.5785, lng: -5.3684 }, aliases: ["tetouan", "tétouan"] },
   { label: "أكادير", point: { lat: 30.4278, lng: -9.5981 }, aliases: ["اكادير", "agadir"] },
   { label: "وجدة", point: { lat: 34.6814, lng: -1.9086 }, aliases: ["oujda"] },
@@ -30,13 +48,21 @@ export const MOROCCO_CITIES: CityEntry[] = [
   { label: "الجديدة", point: { lat: 33.2316, lng: -8.5007 }, aliases: ["جديدة", "el jadida"] },
   { label: "آسفي", point: { lat: 32.2994, lng: -9.2372 }, aliases: ["اسفي", "safi"] },
   { label: "الصويرة", point: { lat: 31.5085, lng: -9.7595 }, aliases: ["صويرة", "essaouira"] },
-  { label: "خريبكة", point: { lat: 32.8811, lng: -6.9063 }, aliases: ["خريبكه", "khouribga", "khribga"] },
+  {
+    label: "خريبكة",
+    point: { lat: 32.8811, lng: -6.9063 },
+    aliases: ["خريبكه", "khouribga", "khribga"],
+  },
   { label: "برشيد", point: { lat: 33.2655, lng: -7.5866 }, aliases: ["berrechid"] },
   { label: "المحمدية", point: { lat: 33.6863, lng: -7.383 }, aliases: ["محمدية", "mohammedia"] },
   { label: "تازة", point: { lat: 34.21, lng: -4.0103 }, aliases: ["taza"] },
   { label: "الناظور", point: { lat: 35.1681, lng: -2.9335 }, aliases: ["ناظور", "nador"] },
   { label: "العيون", point: { lat: 27.1536, lng: -13.2033 }, aliases: ["laayoune"] },
-  { label: "ورزازات", point: { lat: 30.9335, lng: -6.937 }, aliases: ["ورززات", "ورزززات", "وارزازات", "ouarzazate", "warzazat"] },
+  {
+    label: "ورزازات",
+    point: { lat: 30.9335, lng: -6.937 },
+    aliases: ["ورززات", "ورزززات", "وارزازات", "ouarzazate", "warzazat"],
+  },
   { label: "الحسيمة", point: { lat: 35.2517, lng: -3.9372 }, aliases: ["حسيمة", "al hoceima"] },
   { label: "تارودانت", point: { lat: 30.4703, lng: -8.8766 }, aliases: ["taroudant"] },
   {
@@ -74,14 +100,22 @@ export const MOROCCO_CITIES: CityEntry[] = [
   { label: "طانطان", point: { lat: 28.4381, lng: -11.1031 }, aliases: ["طان طان", "tan tan"] },
   { label: "تيزنيت", point: { lat: 29.6974, lng: -9.7316 }, aliases: ["tiznit"] },
   { label: "إنزكان", point: { lat: 30.3667, lng: -9.5333 }, aliases: ["انزكان", "inezgane"] },
-  { label: "أيت ملول", point: { lat: 30.3342, lng: -9.4939 }, aliases: ["ايت ملول", "ait melloul"] },
+  {
+    label: "أيت ملول",
+    point: { lat: 30.3342, lng: -9.4939 },
+    aliases: ["ايت ملول", "ait melloul"],
+  },
   { label: "الداخلة", point: { lat: 23.6848, lng: -15.958 }, aliases: ["dakhla"] },
   { label: "بوجدور", point: { lat: 26.1265, lng: -14.4842 }, aliases: ["boujdour"] },
   { label: "السمارة", point: { lat: 26.7384, lng: -11.6719 }, aliases: ["سماره", "smara"] },
   { label: "طرفاية", point: { lat: 27.9392, lng: -12.926 }, aliases: ["طرفايه", "tarfaya"] },
   { label: "الكويرة", point: { lat: 20.8333, lng: -17.0833 }, aliases: ["كويره", "lagouira"] },
   { label: "شيشاوة", point: { lat: 31.5333, lng: -8.7667 }, aliases: ["شيشاوه", "chichaoua"] },
-  { label: "سيدي إفني", point: { lat: 29.3797, lng: -10.173 }, aliases: ["سيدي ايفني", "sidi ifni"] },
+  {
+    label: "سيدي إفني",
+    point: { lat: 29.3797, lng: -10.173 },
+    aliases: ["سيدي ايفني", "sidi ifni"],
+  },
   { label: "طاطا", point: { lat: 29.7424, lng: -7.9756 }, aliases: ["tata"] },
   { label: "جرسيف", point: { lat: 34.2333, lng: -3.3667 }, aliases: ["كرسيف", "guercif"] },
   {
@@ -92,20 +126,21 @@ export const MOROCCO_CITIES: CityEntry[] = [
   { label: "وزان", point: { lat: 34.7972, lng: -5.5822 }, aliases: ["ouezzane", "ouazzane"] },
 ];
 
-
 function normalize(text: string) {
-  return text
-    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
-    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
-    .replace(/[\u064B-\u065F\u0670]/g, "")
-    .replace(/[أإآ]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ة/g, "ه")
-    .replace(/[.,!؟?،؛:]/g, " ")
-    // Drop administrative qualifiers before a city name (مدينة فاس / إقليم ورزازات).
-    .replace(/(^|\s)(مدينه|عماله|اقليم|عمالة|جماعه|منطقه|ولايه|بلديه)(\s+)/g, "$1")
-    .replace(/\s+/g, " ")
-    .toLowerCase();
+  return (
+    text
+      .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+      .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+      .replace(/[\u064B-\u065F\u0670]/g, "")
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ى/g, "ي")
+      .replace(/ة/g, "ه")
+      .replace(/[.,!؟?،؛:]/g, " ")
+      // Drop administrative qualifiers before a city name (مدينة فاس / إقليم ورزازات).
+      .replace(/(^|\s)(مدينه|عماله|اقليم|عمالة|جماعه|منطقه|ولايه|بلديه)(\s+)/g, "$1")
+      .replace(/\s+/g, " ")
+      .toLowerCase()
+  );
 }
 
 type Role = "pickup" | "destination" | null;
@@ -221,7 +256,6 @@ function findCities(text: string): Hit[] {
     const prev = words[i - 1] ?? "";
     const prev2 = words[i - 2] ?? "";
     let matched = false;
-
 
     for (const entry of NAME_INDEX) {
       const len = entry.words.length;
@@ -368,19 +402,12 @@ const MULTIPLIER_WORDS: Record<string, number> = {
   الاف: 1000,
   مليون: 1000000,
   مليونين: 2000000,
-
 };
 
 /** Numeric value of a single spoken token, if any. */
 function tokenValue(word: string): number | null {
   if (/^\d+$/.test(word)) return Number(word);
-  return (
-    PRICE_TEENS[word] ??
-    PRICE_HUNDREDS[word] ??
-    PRICE_TENS[word] ??
-    PRICE_UNITS[word] ??
-    null
-  );
+  return PRICE_TEENS[word] ?? PRICE_HUNDREDS[word] ?? PRICE_TENS[word] ?? PRICE_UNITS[word] ?? null;
 }
 
 /** Tokens (normalized) of a sentence, matching parseSpokenNumbers indexing. */
@@ -406,8 +433,6 @@ export function extractPrice(text: string): number | null {
   if (!candidates.length) return null;
   return candidates.reduce((a, b) => (b.value > a.value ? b : a)).value;
 }
-
-
 
 const CARGO_KEYWORDS = [
   "خضره",
@@ -527,7 +552,17 @@ export function extractCargo(text: string): string | null {
 
 export type TruckId = "small" | "fourgon" | "medium" | "benne" | "semi" | "frigo";
 
-const SEMI_WORDS = ["رموك", "remorque", "تريلا", "قاطره", "بورت شار", "كبرى", "كبيره", "ثقيله", "ثقيل"];
+const SEMI_WORDS = [
+  "رموك",
+  "remorque",
+  "تريلا",
+  "قاطره",
+  "بورت شار",
+  "كبرى",
+  "كبيره",
+  "ثقيله",
+  "ثقيل",
+];
 const FRIGO_WORDS = ["تبريد", "مبرده", "فريڭو", "فريجو", "frigo", "frigorifique", "مجمده"];
 const MEDIUM_WORDS = ["متوسطه", "متوسط", "شاحنه متوسطه", "بورتور", "porteur"];
 const FOURGON_WORDS = ["نفعيه", "هوندا", "كاميونيط", "fourgon", "فورݣون", "فورغون"];
@@ -541,7 +576,6 @@ export function truckForTons(tons: number): TruckId {
   if (tons <= 25) return "benne";
   return "semi";
 }
-
 
 /** Tonnage spoken as digits or Darija words next to "طن" ("جوج طن" -> 2، "عشرة طن" -> 10). */
 export function extractTonnage(text: string): number | null {
@@ -569,7 +603,6 @@ export function extractTonnage(text: string): number | null {
   if (/\bطنين\b/.test(t)) return 2;
   return null;
 }
-
 
 /**
  * Truck size from spoken truck words (Benne / Frigo win because they are a
@@ -604,7 +637,6 @@ export function extractTruck(text: string): TruckId | null {
   if (tons !== null) return truckForTons(tons);
   return null;
 }
-
 
 export type ParsedOrder = {
   pickup: string | null;

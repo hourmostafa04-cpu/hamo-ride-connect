@@ -23,3 +23,20 @@
 - Live OTP, GPS, notifications, voice recording and two-user trip flow still require isolated runtime/integration tests with authorized test infrastructure.
 
 No production deployment or changes to the original branches were performed.
+
+
+## Follow-up verification — isolated mobile browser
+
+- Resolved the repository's Prettier-formatting errors with ESLint's formatter. The tracked code now passes lint with zero errors; existing React Hook and fast-refresh warnings are retained for later targeted review.
+- Added an Arabic/French language switch on the initial account-type selection and registration screens. It persists the language and keeps the current field values.
+- Driver bids now wait for successful database persistence, handle failure without falsely reporting success, and allow retry. The existing acceptance notification handles opening tracking only when a shipper accepts. Missing authenticated identity is surfaced as a save failure.
+- Board read failures now keep the previous board and display retry rather than silently treating the result as empty.
+- Local mobile browser smoke tests: **35/35 checks passed** (16 registration/language/OTP UI and 19 mocked account, role guard, board filtering, failed read/retry, failed bid/retry, failed request/retry checks). All OTP and backend responses are mock fixtures, not real user accounts or real provider requests. No live database operations.
+- The smoke scripts are stored under `scripts/smoke-*.mjs` and run from an isolated local development checkout using `npm run test:smoke`. A Playwright installation and a working Chromium browser are needed; see the setup below. They do not require a paid testing tool.
+- Live Bird OTP delivery, real GPS hardware, microphone, notification delivery and the complete two-device trip lifecycle still need an authorized staging environment. No production deployment was made.
+
+### Re-run isolated checks
+1. Install the project dependencies in a clean checkout, without any real `.env` files.
+2. Make Playwright and a Chromium browser available for local testing (for example, `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`). No browser installation is needed if one is already available.
+3. Run `npm run test:smoke`. The script starts its own loopback development server with dummy configuration, and intercepts backend requests. `SMOKE_CHROMIUM_EXECUTABLE` can be set to an existing Chromium executable. Keep the test port free and do not use real credentials.
+4. Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build` before promoting the review branch.

@@ -98,6 +98,9 @@ export async function fetchBoard(): Promise<{ loads: Load[]; bids: Bid[] }> {
     supabase.from("loads").select("*").order("created_at", { ascending: false }).limit(200),
     supabase.from("bids").select("*").order("created_at", { ascending: true }).limit(500),
   ]);
+  // Do not replace the existing board with an empty list after a failed read.
+  if (loads.error) throw new Error(loads.error.message);
+  if (bids.error) throw new Error(bids.error.message);
   return {
     loads: ((loads.data ?? []) as unknown as LoadRow[]).map(rowToLoad),
     bids: ((bids.data ?? []) as unknown as BidRow[]).map(rowToBid),
@@ -152,7 +155,9 @@ export async function saveLoadStatus(loadId: string, patch: { tripStatus?: TripS
 /** تعديل بيانات الطلب العادية من صاحبه فقط (قبل قبول أي عرض). */
 export async function updateOwnLoad(
   loadId: string,
-  patch: Partial<Pick<Load, "pickup" | "destination" | "cargo" | "truck" | "capacity" | "price">> & {
+  patch: Partial<
+    Pick<Load, "pickup" | "destination" | "cargo" | "truck" | "capacity" | "price">
+  > & {
     pickupPoint?: LatLng;
     destinationPoint?: LatLng;
   },
@@ -173,9 +178,11 @@ export async function updateOwnLoad(
 }
 
 export async function saveBid(bid: Bid) {
-  if (!isRealBid(bid.driverId) || !isRealLoad(bid.loadId)) return;
+  if (!isRealBid(bid.driverId) || !isRealLoad(bid.loadId)) {
+    throw new Error("لا يمكن حفظ عرض تجريبي");
+  }
   const userId = await currentUserId();
-  if (!userId) return;
+  if (!userId) throw new Error("لا يمكن حفظ العرض بدون تسجيل الدخول");
   const { error } = await supabase.from("bids").insert({
     id: bid.id,
     user_id: userId,
@@ -241,16 +248,20 @@ export async function saveDraft(phone: string, data: Partial<TripRequest>) {
   if (!phone) return;
   const userId = await currentUserId();
   if (!userId) return;
-  const { error } = await supabase
-    .from("drafts")
-    .upsert({ phone, user_id: userId, data: data as never, updated_at: new Date().toISOString() } as never);
+  const { error } = await supabase.from("drafts").upsert({
+    phone,
+    user_id: userId,
+    data: data as never,
+    updated_at: new Date().toISOString(),
+  } as never);
   if (error) throw new Error(`فشل حفظ المسودة: ${error.message}`);
 }
 
 export async function fetchDraft(phone: string): Promise<Partial<TripRequest> | null> {
   if (!phone) return null;
   const { data } = await supabase.from("drafts").select("data").eq("phone", phone).maybeSingle();
-  return ((data as { data?: Partial<TripRequest> } | null)?.data ?? null) as Partial<TripRequest> | null;
+  return ((data as { data?: Partial<TripRequest> } | null)?.data ??
+    null) as Partial<TripRequest> | null;
 }
 
 export async function clearDraft(phone: string) {

@@ -52,7 +52,9 @@ function TripCard({ load }: { load: Load }) {
         >
           {statusLabel(status, fr)}
         </span>
-        <span className="text-sm font-extrabold text-primary">{load.price} {fr ? "MAD" : "درهم"}</span>
+        <span className="text-sm font-extrabold text-primary">
+          {load.price} {fr ? "MAD" : "درهم"}
+        </span>
       </div>
       <div className="mt-3 space-y-1 text-sm font-bold">
         <p className="flex items-center gap-2">
@@ -105,13 +107,17 @@ export function MyTrips() {
   const { myTrips } = useHamoula();
   const fr = useAppLanguage() === "fr";
   const active = myTrips.filter((l) => ACTIVE.includes((l.tripStatus ?? "matched") as TripStatus));
-  const history = myTrips.filter((l) => !ACTIVE.includes((l.tripStatus ?? "matched") as TripStatus));
+  const history = myTrips.filter(
+    (l) => !ACTIVE.includes((l.tripStatus ?? "matched") as TripStatus),
+  );
 
   return (
     <PhoneFrame>
       <AppHeader
         title={fr ? "Mes trajets" : "رحلاتي"}
-        subtitle={fr ? "Tous vos trajets gagnés sont sauvegardés ici" : "الرحلات اللي ربحتي محفوظة هنا"}
+        subtitle={
+          fr ? "Tous vos trajets gagnés sont sauvegardés ici" : "الرحلات اللي ربحتي محفوظة هنا"
+        }
         showBack
         backTo="/driver"
       />
@@ -128,7 +134,9 @@ export function MyTrips() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-sm font-extrabold">{fr ? "Historique des trajets" : "سجل الرحلات"}</h2>
+          <h2 className="text-sm font-extrabold">
+            {fr ? "Historique des trajets" : "سجل الرحلات"}
+          </h2>
           {history.length === 0 ? (
             <p className="rounded-2xl border-2 border-dashed border-border p-4 text-sm text-muted-foreground">
               {fr ? "Historique vide." : "السجل خاوي."}

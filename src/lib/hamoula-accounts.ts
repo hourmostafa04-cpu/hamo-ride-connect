@@ -19,7 +19,11 @@ type UserRow = {
 };
 
 function rowToAccount(r: UserRow): Account {
-  const profile = (r.profile ?? {}) as { displayPhone?: string; email?: string; truckPlate?: string };
+  const profile = (r.profile ?? {}) as {
+    displayPhone?: string;
+    email?: string;
+    truckPlate?: string;
+  };
   return {
     name: r.name,
     phone: profile.displayPhone || r.phone,

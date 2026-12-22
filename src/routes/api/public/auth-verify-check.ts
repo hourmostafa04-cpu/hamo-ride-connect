@@ -170,7 +170,9 @@ async function resolveOrCreateAuthUserByVerifiedPhone(phone: string): Promise<Re
     }
   }
 
-  const { data: authData, error: authError } = await supabaseAdmin.auth.admin.getUserById(authUser.id);
+  const { data: authData, error: authError } = await supabaseAdmin.auth.admin.getUserById(
+    authUser.id,
+  );
   if (authError || !authData?.user?.id) {
     throw new Error("AUTH_USER_LOAD_FAILED");
   }
@@ -267,7 +269,9 @@ export const Route = createFileRoute("/api/public/auth-verify-check")({
           return fail({ code: "INVALID_PHONE", message: "رقم الهاتف المغربي غير صالح." }, 400);
         }
 
-        const code = String(payload.code ?? "").replace(/\D/g, "").slice(0, 6);
+        const code = String(payload.code ?? "")
+          .replace(/\D/g, "")
+          .slice(0, 6);
         if (code.length !== 6) {
           return fail({ code: "MISSING_CODE", message: "رمز التحقق خاصو يكون 6 أرقام." }, 400);
         }
@@ -279,7 +283,13 @@ export const Route = createFileRoute("/api/public/auth-verify-check")({
         const serviceRoleKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
         const authBridgeSecret = process.env["AUTH_BRIDGE_SECRET"];
 
-        if (!birdApiKey || !supabaseUrl || !supabasePublishableKey || !serviceRoleKey || !authBridgeSecret) {
+        if (
+          !birdApiKey ||
+          !supabaseUrl ||
+          !supabasePublishableKey ||
+          !serviceRoleKey ||
+          !authBridgeSecret
+        ) {
           return serverConfigError();
         }
 

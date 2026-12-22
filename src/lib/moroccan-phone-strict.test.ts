@@ -4,10 +4,10 @@ import { strictSpokenPhone, strictSpokenPhoneDigits } from "@/lib/moroccan-phone
 describe("strict phone dictation (digit per word)", () => {
   it("maps each spoken Darija unit word to exactly one digit", () => {
     expect(strictSpokenPhoneDigits("صفر ستة واحد جوج ثلاثة ربعة خمسة ستة سبعة تمنية")).toBe(
-      "0612345678"
+      "0612345678",
     );
     expect(strictSpokenPhone("زيرو سبعة تسعة تمنية سبعة ستة خمسة ربعة ثلاثة جوج").phone).toBe(
-      "0798765432"
+      "0798765432",
     );
   });
 
@@ -27,7 +27,7 @@ describe("strict phone dictation (digit per word)", () => {
     expect(strictSpokenPhone("+212 6 12 34 56 78").phone).toBe("0612345678");
     expect(strictSpokenPhone("00212612345678").phone).toBe("0612345678");
     expect(strictSpokenPhone("صفر ستة واحد جوج ثلاثة ربعة خمسة ستة سبعة تمنية تسعة").digits).toBe(
-      "0612345678"
+      "0612345678",
     );
   });
 

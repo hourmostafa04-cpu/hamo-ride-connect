@@ -37,9 +37,6 @@ export function StickyActions({ children }: { children: ReactNode }) {
   );
 }
 
-
-
-
 export function BackButton({ fallback = "/" }: { fallback?: string }) {
   const router = useRouter();
   const fr = useAppLanguage() === "fr";
@@ -61,7 +58,6 @@ export function BackButton({ fallback = "/" }: { fallback?: string }) {
       {fr ? "Retour" : "رجوع"}
     </button>
   );
-
 }
 
 /** Home route for the signed-in role: drivers can't open the shipper home. */
@@ -123,8 +119,6 @@ export function AppHeader({
     </header>
   );
 }
-
-
 
 export function LiveBadge({ label }: { label: string }) {
   return (

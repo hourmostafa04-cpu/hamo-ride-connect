@@ -1,14 +1,6 @@
 import { createFileRoute, Link, ClientOnly } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import {
-  Check,
-  Clock,
-  MapPin,
-  MessageCircle,
-  Navigation,
-  Radio,
-  Truck,
-} from "lucide-react";
+import { Check, Clock, MapPin, MessageCircle, Navigation, Radio, Truck } from "lucide-react";
 import { PhoneFrame, AppHeader, LiveBadge } from "@/components/hamoula/PhoneFrame";
 import { ContactActions } from "@/components/hamoula/ContactActions";
 import { ShareTrip } from "@/components/hamoula/ShareTrip";
@@ -69,7 +61,15 @@ function stepLabel(step: string, fr: boolean) {
 
 function TripDetailsPage() {
   const fr = useAppLanguage() === "fr";
-  const { profile, request, activeLoad: firstLoad, loads, account, bids, myLocation } = useHamoula();
+  const {
+    profile,
+    request,
+    activeLoad: firstLoad,
+    loads,
+    account,
+    bids,
+    myLocation,
+  } = useHamoula();
   // الطلب ديال هاد الرحلة بالضبط (ماشي أول طلب مفتوح).
   const activeLoad = loads.find((l) => l.id === request.loadId) ?? firstLoad;
   const driver = request.acceptedOffer;
@@ -85,9 +85,7 @@ function TripDetailsPage() {
       : [driver?.truck, driver?.plate].filter(Boolean).join(" · ") || (fr ? "Camion" : "شاحنة");
 
   const step = Math.max(0, statusByStep.indexOf(request.status));
-  const [events, setEvents] = useState<Event[]>([
-    { id: 1, label: tripSteps[0]!, time: nowTime() },
-  ]);
+  const [events, setEvents] = useState<Event[]>([{ id: 1, label: tripSteps[0]!, time: nowTime() }]);
 
   const done = step >= tripSteps.length - 1;
 
@@ -111,7 +109,12 @@ function TripDetailsPage() {
 
   return (
     <PhoneFrame>
-      <AppHeader title={fr ? "Détails du trajet" : "تفاصيل الرحلة"} subtitle={tripRefLabel(request.loadId)} showBack backTo="/tracking">
+      <AppHeader
+        title={fr ? "Détails du trajet" : "تفاصيل الرحلة"}
+        subtitle={tripRefLabel(request.loadId)}
+        showBack
+        backTo="/tracking"
+      >
         <ShareTrip compact />
       </AppHeader>
 
@@ -120,7 +123,13 @@ function TripDetailsPage() {
           <div className="flex items-center justify-between px-2 pb-2">
             <h2 className="font-extrabold">{fr ? "Itinéraire" : "مسار السير"}</h2>
             {!done && remainingKm !== null ? (
-              <LiveBadge label={fr ? `${remainingKm.toFixed(0)} km restants` : `باقي ${remainingKm.toFixed(0)} كلم`} />
+              <LiveBadge
+                label={
+                  fr
+                    ? `${remainingKm.toFixed(0)} km restants`
+                    : `باقي ${remainingKm.toFixed(0)} كلم`
+                }
+              />
             ) : done ? (
               <span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-extrabold text-accent-foreground">
                 {fr ? "Arrivé" : "وصلات"}
@@ -137,9 +146,24 @@ function TripDetailsPage() {
             </Suspense>
           </ClientOnly>
           <div className="grid grid-cols-3 gap-2 p-2">
-            <Metric label={fr ? "Distance totale" : "المسافة الكاملة"} value={`${totalKm.toFixed(0)} ${fr ? "km" : "كلم"}`} />
-            <Metric label={fr ? "Restant" : "باقي"} value={remainingKm === null ? (fr ? "Indisponible" : "غير متوفر") : `${remainingKm.toFixed(0)} ${fr ? "km" : "كلم"}`} />
-            <Metric label={fr ? "Prix" : "الثمن"} value={`${request.price} ${fr ? "MAD" : "درهم"}`} />
+            <Metric
+              label={fr ? "Distance totale" : "المسافة الكاملة"}
+              value={`${totalKm.toFixed(0)} ${fr ? "km" : "كلم"}`}
+            />
+            <Metric
+              label={fr ? "Restant" : "باقي"}
+              value={
+                remainingKm === null
+                  ? fr
+                    ? "Indisponible"
+                    : "غير متوفر"
+                  : `${remainingKm.toFixed(0)} ${fr ? "km" : "كلم"}`
+              }
+            />
+            <Metric
+              label={fr ? "Prix" : "الثمن"}
+              value={`${request.price} ${fr ? "MAD" : "درهم"}`}
+            />
           </div>
         </section>
 
@@ -167,7 +191,6 @@ function TripDetailsPage() {
               name={counterpartName}
               {...(request.loadId ? { chatLoadId: request.loadId } : {})}
             />
-
           </div>
         </section>
 
@@ -178,7 +201,9 @@ function TripDetailsPage() {
               {fr ? "Mises à jour en direct" : "تحديثات لحظة بلحظة"}
             </h2>
             {!driverPoint && (
-              <span className="text-xs font-extrabold text-muted-foreground">{fr ? "En attente de mise à jour chauffeur" : "في انتظار تحديث السائق"}</span>
+              <span className="text-xs font-extrabold text-muted-foreground">
+                {fr ? "En attente de mise à jour chauffeur" : "في انتظار تحديث السائق"}
+              </span>
             )}
           </div>
 

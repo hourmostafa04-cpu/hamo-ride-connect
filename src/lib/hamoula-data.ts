@@ -111,7 +111,6 @@ export function truckMaxKg(id?: string): number {
   return findTruck(id).maxKg;
 }
 
-
 /** Capacity chips shown in the shipper request form (selection only, no typing/voice). */
 export const capacityOptions = [
   "500 كلغ",
@@ -129,9 +128,6 @@ export const capacityOptions = [
   "25 طن",
   "30 طن+",
 ];
-
-
-
 
 export const tripSteps = ["تم قبول العرض", "السائق في الطريق", "تم تحميل البضاعة", "تم التسليم"];
 
@@ -196,14 +192,15 @@ export const defaultTonsFor = (kind: string): string => {
   return byKind[i] ?? "3 طن";
 };
 
-
 /**
  * Converts a capacity chip label ("500 كلغ" / "3.5 طن" / "30 طن+") to kilograms.
  * Returns null when the label is empty or unparsable.
  */
 export function capacityKg(label?: string | null): number | null {
   if (!label) return null;
-  const m = String(label).replace(",", ".").match(/(\d+(?:\.\d+)?)/);
+  const m = String(label)
+    .replace(",", ".")
+    .match(/(\d+(?:\.\d+)?)/);
   if (!m) return null;
   const n = Number(m[1]);
   if (!Number.isFinite(n)) return null;

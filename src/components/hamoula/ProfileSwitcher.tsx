@@ -23,7 +23,9 @@ export function ProfileSwitcher() {
           <span className="block truncate text-xs font-bold">{profile.name}</span>
           <span className="block truncate text-[10px] opacity-90">{profile.roleLabel}</span>
         </span>
-        <ChevronDown className={`size-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown
+          className={`size-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+        />
       </button>
 
       {open && (

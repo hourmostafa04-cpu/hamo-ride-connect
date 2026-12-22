@@ -119,7 +119,8 @@ function ChatPage() {
   }, [accountPhone, loadId]);
 
   const allowed = Boolean(loadId) && (isShipper || isDriver || serverAllowed === true);
-  const checkingAccess = Boolean(loadId && account) && serverAllowed === null && !isShipper && !isDriver;
+  const checkingAccess =
+    Boolean(loadId && account) && serverAllowed === null && !isShipper && !isDriver;
 
   const counterpart = isShipper
     ? (acceptedBid?.driver ?? (fr ? "Chauffeur" : "السائق"))
@@ -134,7 +135,9 @@ function ChatPage() {
         setMessages(m);
         markRead(loadId);
       })
-      .catch(() => toast.error(fr ? "Impossible de charger les messages" : "ما قدرناش نجيبو الرسائل"));
+      .catch(() =>
+        toast.error(fr ? "Impossible de charger les messages" : "ما قدرناش نجيبو الرسائل"),
+      );
     const off = subscribeMessages(loadId, (m) => {
       setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
       markRead(loadId);
@@ -209,11 +212,17 @@ function ChatPage() {
 
   return (
     <PhoneFrame>
-      <AppHeader title={`${fr ? "Chat" : "محادثة"} · ${counterpart}`} subtitle={`${load?.pickup} ← ${load?.destination}`} showBack />
+      <AppHeader
+        title={`${fr ? "Chat" : "محادثة"} · ${counterpart}`}
+        subtitle={`${load?.pickup} ← ${load?.destination}`}
+        showBack
+      />
       <main className="flex-1 space-y-3 p-5">
         {messages.length === 0 && (
           <p className="rounded-2xl border-2 border-border bg-card p-4 text-center text-sm font-bold text-muted-foreground">
-            {fr ? "Aucun message — démarrez la conversation maintenant." : "ما كاين حتى رسالة — بدا المحادثة دابا."}
+            {fr
+              ? "Aucun message — démarrez la conversation maintenant."
+              : "ما كاين حتى رسالة — بدا المحادثة دابا."}
           </p>
         )}
         {messages.map((m) => {
@@ -235,7 +244,9 @@ function ChatPage() {
                 ) : (
                   <p className="whitespace-pre-wrap text-sm font-bold leading-relaxed">{m.body}</p>
                 )}
-                <p className={`mt-1 text-[11px] font-bold ${mine ? "opacity-80" : "text-muted-foreground"}`}>
+                <p
+                  className={`mt-1 text-[11px] font-bold ${mine ? "opacity-80" : "text-muted-foreground"}`}
+                >
                   {timeText(m.createdAt)}
                 </p>
               </div>
@@ -280,7 +291,9 @@ function ChatPage() {
         open={recording}
         onClose={() => setRecording(false)}
         title={fr ? "Message vocal" : "رسالة صوتية"}
-        hint={fr ? "Parlez et nous l'envoyons automatiquement" : "قول رسالتك ونحبسو وحدنا منين تسالي"}
+        hint={
+          fr ? "Parlez et nous l'envoyons automatiquement" : "قول رسالتك ونحبسو وحدنا منين تسالي"
+        }
         transcript={fr ? "Message vocal" : "رسالة صوتية"}
         onSend={(note) => {
           setRecording(false);

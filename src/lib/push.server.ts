@@ -7,10 +7,7 @@ type Sub = { id: string; endpoint: string; p256dh: string; auth: string };
 type Payload = { title: string; body: string; url: string; tag?: string };
 
 /** نص الإشعار — بلا رقم هاتف ولا معلومات خاصة. */
-export function buildNotification(
-  kind: PushKind,
-  extra: { status?: string } = {},
-): Payload | null {
+export function buildNotification(kind: PushKind, extra: { status?: string } = {}): Payload | null {
   switch (kind) {
     case "new-load":
       return {
@@ -152,7 +149,11 @@ export async function resolveRecipients(input: {
   if (input.kind === "trip-status") {
     if (!input.loadId) return { ids: [] };
     const [{ data: load }, { data: bids }] = await Promise.all([
-      supabaseAdmin.from("loads").select("user_id, trip_status").eq("id", input.loadId).maybeSingle(),
+      supabaseAdmin
+        .from("loads")
+        .select("user_id, trip_status")
+        .eq("id", input.loadId)
+        .maybeSingle(),
       supabaseAdmin
         .from("bids")
         .select("user_id")
@@ -184,5 +185,4 @@ export async function resolveRecipients(input: {
     ...((bids ?? []) as { user_id: string | null }[]).map((b) => b.user_id),
   ].filter((id): id is string => !!id && id !== input.senderId);
   return { ids };
-
 }

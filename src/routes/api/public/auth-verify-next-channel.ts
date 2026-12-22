@@ -1,5 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { nextBirdVerificationChannel, normalizeOtpPhone, type OtpApiError } from "@/lib/bird-verify";
+import {
+  nextBirdVerificationChannel,
+  normalizeOtpPhone,
+  type OtpApiError,
+} from "@/lib/bird-verify";
 
 type RequestPayload = {
   phone?: string;

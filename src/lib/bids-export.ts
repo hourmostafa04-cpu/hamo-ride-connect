@@ -67,7 +67,12 @@ export function printPdf(rows: ExportRow[], driverName: string) {
   const escHtml = (v: string) =>
     v.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] ?? c);
   const body = rows
-    .map((r) => `<tr>${cells(r).map((c) => `<td>${escHtml(c)}</td>`).join("")}</tr>`)
+    .map(
+      (r) =>
+        `<tr>${cells(r)
+          .map((c) => `<td>${escHtml(c)}</td>`)
+          .join("")}</tr>`,
+    )
     .join("");
   const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
 <title>سجل العروض — حمولة</title>

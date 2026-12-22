@@ -2,7 +2,14 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Phone, MessageCircle, Copy, Check, Link as LinkIcon } from "lucide-react";
 import { useAppLanguage } from "@/lib/app-language";
-import { driverPhone, formatPhone, openDialer, openExternal, telHref, whatsappHref } from "@/lib/hamoula-contact";
+import {
+  driverPhone,
+  formatPhone,
+  openDialer,
+  openExternal,
+  telHref,
+  whatsappHref,
+} from "@/lib/hamoula-contact";
 import { ChatButton } from "@/components/hamoula/ChatButton";
 
 /** Call + WhatsApp + copy actions for a driver's number (always visible, never empty). */
@@ -64,11 +71,13 @@ export function ContactActions({
           className="flex shrink-0 items-center gap-1 rounded-lg border-2 border-border bg-card px-2.5 py-2 text-xs font-extrabold text-primary"
         >
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-          {copied ? (fr ? "Copié" : "تنسخ") : (fr ? "Copier le numéro" : "نسخ الرقم")}
+          {copied ? (fr ? "Copié" : "تنسخ") : fr ? "Copier le numéro" : "نسخ الرقم"}
         </button>
       </div>
 
-      {chatLoadId ? <ChatButton loadId={chatLoadId} className="w-full justify-center py-3" /> : null}
+      {chatLoadId ? (
+        <ChatButton loadId={chatLoadId} className="w-full justify-center py-3" />
+      ) : null}
 
       <div className="flex gap-2">
         <a
@@ -104,8 +113,12 @@ export function ContactActions({
       >
         {waCopied ? <Check className="size-3.5 text-primary" /> : <LinkIcon className="size-3.5" />}
         {waCopied
-          ? (fr ? "Lien WhatsApp copié" : "تنسخ رابط الواتساب")
-          : (fr ? "Copier le lien WhatsApp" : "نسخ رابط الواتساب")}
+          ? fr
+            ? "Lien WhatsApp copié"
+            : "تنسخ رابط الواتساب"
+          : fr
+            ? "Copier le lien WhatsApp"
+            : "نسخ رابط الواتساب"}
       </button>
     </div>
   );

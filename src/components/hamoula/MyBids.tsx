@@ -47,7 +47,10 @@ const statusMeta = (fr: boolean): Record<Bid["status"], { label: string; classNa
     className: "bg-accent text-accent-foreground",
   },
   accepted: { label: fr ? "Acceptée" : "مقبول", className: "bg-primary text-primary-foreground" },
-  declined: { label: fr ? "Refusée" : "مرفوض", className: "bg-destructive text-destructive-foreground" },
+  declined: {
+    label: fr ? "Refusée" : "مرفوض",
+    className: "bg-destructive text-destructive-foreground",
+  },
 });
 
 function formatDate(ts: number, fr: boolean) {
@@ -67,10 +70,7 @@ export function MyBids() {
   const [sort, setSort] = useState<SortId>("newest");
   const [query, setQuery] = useState("");
 
-  const mine = useMemo(
-    () => [...myBids].sort((a, b) => b.createdAt - a.createdAt),
-    [myBids],
-  );
+  const mine = useMemo(() => [...myBids].sort((a, b) => b.createdAt - a.createdAt), [myBids]);
   const counts = useMemo(
     () => ({
       all: mine.length,
@@ -106,7 +106,12 @@ export function MyBids() {
 
   return (
     <PhoneFrame>
-      <AppHeader title={fr ? "Mes offres" : "سجل العروض ديالي"} subtitle={profile.name} showBack backTo="/driver" />
+      <AppHeader
+        title={fr ? "Mes offres" : "سجل العروض ديالي"}
+        subtitle={profile.name}
+        showBack
+        backTo="/driver"
+      />
       <div className="flex-1 space-y-4 px-5 py-5">
         <div className="grid grid-cols-3 gap-2">
           <Stat label={fr ? "Acceptées" : "مقبولة"} value={counts.accepted} tone="primary" />
@@ -155,7 +160,12 @@ export function MyBids() {
             onClick={() => {
               const ok = printPdf(buildRows(visible, loads), profile.name);
               playSfx("tap");
-              if (!ok) toast.error(fr ? "Autorisez l'ouverture de fenêtre pour enregistrer le PDF" : "خاصك تسمح للنافذة تتفتح باش تسجل PDF");
+              if (!ok)
+                toast.error(
+                  fr
+                    ? "Autorisez l'ouverture de fenêtre pour enregistrer le PDF"
+                    : "خاصك تسمح للنافذة تتفتح باش تسجل PDF",
+                );
             }}
             className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-primary bg-primary-soft text-sm font-extrabold text-accent-foreground disabled:opacity-50"
           >
@@ -169,7 +179,11 @@ export function MyBids() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={fr ? "Rechercher par marchandise, départ ou destination…" : "قلب بالحمولة، نقطة التحميل ولا الوجهة…"}
+            placeholder={
+              fr
+                ? "Rechercher par marchandise, départ ou destination…"
+                : "قلب بالحمولة، نقطة التحميل ولا الوجهة…"
+            }
             className="min-h-12 w-full rounded-2xl border-2 border-border bg-card px-12 py-3 text-sm font-bold outline-none focus:border-primary"
           />
           {query && (
@@ -227,7 +241,12 @@ export function MyBids() {
           </div>
         ) : (
           visible.map((b) => (
-            <BidRow key={b.id} bid={b} load={loads.find((l) => l.id === b.loadId) ?? null} fr={fr} />
+            <BidRow
+              key={b.id}
+              bid={b}
+              load={loads.find((l) => l.id === b.loadId) ?? null}
+              fr={fr}
+            />
           ))
         )}
       </div>
@@ -288,8 +307,12 @@ function BidRow({ bid, load, fr }: { bid: Bid; load: Load | null; fr: boolean })
     <article className="space-y-3 rounded-3xl border-2 border-border bg-card p-4 shadow-soft">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-extrabold">{load?.shipper ?? (fr ? "Demande de transport" : "طلب نقل")}</h3>
-          <p className="text-xs font-semibold text-muted-foreground">{formatDate(bid.createdAt, fr)}</p>
+          <h3 className="text-base font-extrabold">
+            {load?.shipper ?? (fr ? "Demande de transport" : "طلب نقل")}
+          </h3>
+          <p className="text-xs font-semibold text-muted-foreground">
+            {formatDate(bid.createdAt, fr)}
+          </p>
         </div>
         <span
           className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold ${meta.className}`}
@@ -319,7 +342,9 @@ function BidRow({ bid, load, fr }: { bid: Bid; load: Load | null; fr: boolean })
               ? "Contre-offre"
               : "عرض ثمن مضاد"}
         </span>
-        <span className="text-2xl font-extrabold text-primary">{bid.price} {fr ? "MAD" : "درهم"}</span>
+        <span className="text-2xl font-extrabold text-primary">
+          {bid.price} {fr ? "MAD" : "درهم"}
+        </span>
       </div>
 
       {bid.voiceNote && (
@@ -379,7 +404,9 @@ function BidRow({ bid, load, fr }: { bid: Bid; load: Load | null; fr: boolean })
               onChange={(e) => setDraft(Number(e.target.value))}
               className="min-h-12 w-full rounded-xl border-2 border-border bg-card px-4 text-lg font-extrabold outline-none focus:border-primary"
             />
-            <span className="text-sm font-extrabold text-muted-foreground">{fr ? "MAD" : "درهم"}</span>
+            <span className="text-sm font-extrabold text-muted-foreground">
+              {fr ? "MAD" : "درهم"}
+            </span>
           </div>
           <div className="flex gap-2">
             {[100, 200, 500].map((step) => (
@@ -417,7 +444,9 @@ function BidRow({ bid, load, fr }: { bid: Bid; load: Load | null; fr: boolean })
 
       {bid.status === "pending" && confirmWithdraw && (
         <div className="space-y-3 rounded-2xl border-2 border-destructive/40 bg-secondary p-3">
-          <p className="text-sm font-extrabold">{fr ? "Voulez-vous retirer cette offre ?" : "واش بغيتي تسحب هاد العرض؟"}</p>
+          <p className="text-sm font-extrabold">
+            {fr ? "Voulez-vous retirer cette offre ?" : "واش بغيتي تسحب هاد العرض؟"}
+          </p>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -429,7 +458,8 @@ function BidRow({ bid, load, fr }: { bid: Bid; load: Load | null; fr: boolean })
                   })
                   .catch((e) => {
                     toast.error(fr ? "Impossible de retirer l'offre" : "تعذر سحب العرض", {
-                      description: e instanceof Error ? e.message : fr ? "Réessayez" : "عاود المحاولة",
+                      description:
+                        e instanceof Error ? e.message : fr ? "Réessayez" : "عاود المحاولة",
                     });
                   });
               }}

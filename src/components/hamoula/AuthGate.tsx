@@ -15,7 +15,9 @@ export const shipperHome = "/";
 
 /** True when the path is (or is nested under) one of the protected routes. */
 function matches(list: string[], pathname: string) {
-  return list.some((p) => (p === "/" ? pathname === "/" : pathname === p || pathname.startsWith(`${p}/`)));
+  return list.some((p) =>
+    p === "/" ? pathname === "/" : pathname === p || pathname.startsWith(`${p}/`),
+  );
 }
 
 /** Registration is the first mandatory screen: nothing renders until an account exists. */
@@ -40,9 +42,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
     if (!ready || !role || !blocked) return;
     if (warned.current !== pathname) {
       warned.current = pathname;
-      toast(fr ? "Cette page ne correspond pas à votre compte" : "هاد الصفحة ماشي ديال الحساب ديالك", {
-        description: fr ? "Retour à votre tableau" : "رجعناك للوحة ديالك",
-      });
+      toast(
+        fr ? "Cette page ne correspond pas à votre compte" : "هاد الصفحة ماشي ديال الحساب ديالك",
+        {
+          description: fr ? "Retour à votre tableau" : "رجعناك للوحة ديالك",
+        },
+      );
     }
     navigate({ to: role === "driver" ? driverHome : shipperHome, replace: true });
   }, [ready, role, blocked, pathname, navigate, fr]);
@@ -51,9 +56,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (!account && pathname !== "/auth" && pathname !== "/otp-test") {
     return (
-      <RegisterScreen
-        onDone={(r) => navigate({ to: r === "driver" ? driverHome : shipperHome })}
-      />
+      <RegisterScreen onDone={(r) => navigate({ to: r === "driver" ? driverHome : shipperHome })} />
     );
   }
 

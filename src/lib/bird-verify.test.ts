@@ -294,8 +294,6 @@ describe("error mapping safety", () => {
   });
 });
 
-
-
 describe("AUTH_BRIDGE_SECRET bridge password", () => {
   it("is deterministic for same secret + userId + phone", () => {
     const first = deriveAuthBridgePassword({
@@ -406,7 +404,9 @@ describe("createSupabaseSessionForVerifiedPhone bridge flow", () => {
     const bridgePassword = initializeBridgeIfNeeded.mock.calls[0]?.[0]?.derivedBridgePassword;
     expect(typeof bridgePassword).toBe("string");
     expect(bridgePassword.length).toBeGreaterThan(30);
-    expect(JSON.stringify(initializeBridgeIfNeeded.mock.calls[0]?.[0]).includes("bridge-secret")).toBe(false);
+    expect(
+      JSON.stringify(initializeBridgeIfNeeded.mock.calls[0]?.[0]).includes("bridge-secret"),
+    ).toBe(false);
   });
 
   it("throws when sign-in does not return real session tokens", async () => {
@@ -476,25 +476,41 @@ import { requestBirdOtp as req2 } from "./bird-verify";
 d2("safe Bird diagnostics", () => {
   const run = async (fetchImpl: typeof fetch) => {
     const spy = v2.spyOn(console, "error").mockImplementation(() => {});
-    const r = await req2({ phone: "+212600000000", language: "ar" as never, apiKey: "SECRETKEY", fetchImpl });
+    const r = await req2({
+      phone: "+212600000000",
+      language: "ar" as never,
+      apiKey: "SECRETKEY",
+      fetchImpl,
+    });
     const out = spy.mock.calls.map((c) => c.join(" ")).join("\n");
     spy.mockRestore();
     return { r, out };
   };
   i2("logs status + allowlisted code only, no PII", async () => {
-    const { r, out } = await run((async () => new Response(JSON.stringify({ code: "Unauthorized", message: "bad key for +212600000000" }), { status: 401 })) as never);
+    const { r, out } = await run(
+      (async () =>
+        new Response(
+          JSON.stringify({ code: "Unauthorized", message: "bad key for +212600000000" }),
+          { status: 401 },
+        )) as never,
+    );
     e2(r.ok).toBe(false);
     e2(out).toContain('"http_status":401');
     e2(out).toContain('"provider_code":"Unauthorized"');
     e2(out).not.toMatch(/212600000000|SECRETKEY|bad key/);
   });
   i2("unknown codes become unlisted", async () => {
-    const { out } = await run((async () => new Response(JSON.stringify({ code: "weird +212600000000" }), { status: 404 })) as never);
+    const { out } = await run(
+      (async () =>
+        new Response(JSON.stringify({ code: "weird +212600000000" }), { status: 404 })) as never,
+    );
     e2(out).toContain('"provider_code":"unlisted"');
     e2(out).not.toContain("212600000000");
   });
   i2("network failure logs generic category", async () => {
-    const { out } = await run((async () => { throw new TypeError("fetch failed +212600000000"); }) as never);
+    const { out } = await run((async () => {
+      throw new TypeError("fetch failed +212600000000");
+    }) as never);
     e2(out).toContain('"category":"network_error"');
     e2(out).not.toContain("212600000000");
   });

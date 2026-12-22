@@ -69,11 +69,14 @@ function LoadOffers({
               <Truck className="size-4 text-primary" />
               {b.driver || (fr ? "Chauffeur" : "صاحب الشاحنة")}
             </p>
-            <span className="text-sm font-extrabold text-primary">{b.price} {fr ? "MAD" : "درهم"}</span>
+            <span className="text-sm font-extrabold text-primary">
+              {b.price} {fr ? "MAD" : "درهم"}
+            </span>
           </div>
           <p className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
             <Star className="size-3 text-primary" />
-            {b.rating} · {b.truck || (fr ? "Camion" : "شاحنة")} · {fr ? `arrive dans ${b.etaMin} min` : `يوصل ف ${b.etaMin} دقيقة`}
+            {b.rating} · {b.truck || (fr ? "Camion" : "شاحنة")} ·{" "}
+            {fr ? `arrive dans ${b.etaMin} min` : `يوصل ف ${b.etaMin} دقيقة`}
           </p>
           <div className="mt-2 flex gap-2">
             <button
@@ -128,7 +131,9 @@ function RequestCard({
         <span className={`rounded-full px-3 py-1 text-[11px] font-extrabold ${statusTone(status)}`}>
           {statusLabel(status, fr)}
         </span>
-        <span className="text-sm font-extrabold text-primary">{load.price} {fr ? "MAD" : "درهم"}</span>
+        <span className="text-sm font-extrabold text-primary">
+          {load.price} {fr ? "MAD" : "درهم"}
+        </span>
       </div>
       <div className="mt-3 space-y-1 text-sm font-bold">
         <p className="flex items-center gap-2">
@@ -214,9 +219,14 @@ export function MyRequests() {
     boardError,
   } = useHamoula();
   const [busy, setBusy] = useState<string | null>(null);
-  const active = myLoads.filter((l) => ACTIVE.includes((l.tripStatus ?? "searching") as TripStatus));
-  const history = myLoads.filter((l) => !ACTIVE.includes((l.tripStatus ?? "searching") as TripStatus));
-  const bidsFor = (id: string) => bids.filter((b) => b.loadId === id).sort((a, b) => a.price - b.price);
+  const active = myLoads.filter((l) =>
+    ACTIVE.includes((l.tripStatus ?? "searching") as TripStatus),
+  );
+  const history = myLoads.filter(
+    (l) => !ACTIVE.includes((l.tripStatus ?? "searching") as TripStatus),
+  );
+  const bidsFor = (id: string) =>
+    bids.filter((b) => b.loadId === id).sort((a, b) => a.price - b.price);
 
   const onCancel = (id: string) => {
     void cancelRequest(id)
@@ -233,7 +243,14 @@ export function MyRequests() {
   };
 
   const onDelete = (id: string) => {
-    if (!window.confirm(fr ? "Voulez-vous supprimer définitivement cette demande ?" : "واش متأكد بغيتي تحذف هاد الطلب نهائياً؟")) return;
+    if (
+      !window.confirm(
+        fr
+          ? "Voulez-vous supprimer définitivement cette demande ?"
+          : "واش متأكد بغيتي تحذف هاد الطلب نهائياً؟",
+      )
+    )
+      return;
     setBusy(id);
     void deleteRequest(id)
       .then(() => {

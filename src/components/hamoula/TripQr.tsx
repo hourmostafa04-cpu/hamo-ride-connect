@@ -49,7 +49,9 @@ export function TripQr({ url, tripRef }: { url: string; tripRef: string }) {
             <>
               <img
                 src={src}
-                alt={fr ? `QR code de suivi du trajet ${tripRef}` : `رمز QR لتتبع الرحلة ${tripRef}`}
+                alt={
+                  fr ? `QR code de suivi du trajet ${tripRef}` : `رمز QR لتتبع الرحلة ${tripRef}`
+                }
                 className="size-52 rounded-2xl border-2 border-border bg-background p-2"
               />
               <p className="text-center text-[11px] font-semibold text-muted-foreground">
@@ -67,7 +69,9 @@ export function TripQr({ url, tripRef }: { url: string; tripRef: string }) {
               </a>
             </>
           ) : (
-            <p className="py-6 text-xs font-semibold text-muted-foreground">{fr ? "Génération du code…" : "كنولّد الكود…"}</p>
+            <p className="py-6 text-xs font-semibold text-muted-foreground">
+              {fr ? "Génération du code…" : "كنولّد الكود…"}
+            </p>
           )}
         </div>
       )}

@@ -10,7 +10,6 @@ import {
   ClipboardList,
   NotebookPen,
   ShieldCheck,
-
 } from "lucide-react";
 
 import triporteurImg from "@/assets/trucks/triporteur.png";
@@ -91,7 +90,7 @@ export function OrderForm({ isHome = false }: { isHome?: boolean }) {
 
   const [pickupPoint, setPickupPoint] = useState<LatLng>(initial.pickupPoint);
   const [destinationPoint, setDestinationPoint] = useState<LatLng>(initial.destinationPoint);
-  
+
   const roadKm = Math.round(roadDistanceKm(pickupPoint, destinationPoint));
   /** الثمن كيعتمد على الإحداثيات ماشي على كتابة اسم المدينة. */
   const hasRoute = roadKm > 0;
@@ -99,7 +98,6 @@ export function OrderForm({ isHome = false }: { isHome?: boolean }) {
   // When no truck is selected yet, keep the estimate empty so the user picks a vehicle first.
   const cargoKg = capacityKg(capacity) ?? (truck ? truckMaxKg(truck) : 0);
   const estimated = truck && hasRoute ? estimatePrice(roadKm, truck, cargoKg) : null;
-
 
   /**
    * The stored draft is read from localStorage after the first render, so the
@@ -131,8 +129,6 @@ export function OrderForm({ isHome = false }: { isHome?: boolean }) {
     if (priceLocked) return;
     setPrice(estimated != null ? String(estimated) : "");
   }, [estimated, priceLocked]);
-
-
 
   /** Fresh empty request: clears the form, the map route and the stored draft. */
   const resetForm = () => {
@@ -188,10 +184,10 @@ export function OrderForm({ isHome = false }: { isHome?: boolean }) {
     updateRequest,
   ]);
 
-
-
   const suggested = truck ? findTruck(truck) : null;
-  const suggestedLabel = suggested ? `${suggested.label} (${suggested.hint})` : t("اختر نوع الشاحنة", "Choisissez le type de camion");
+  const suggestedLabel = suggested
+    ? `${suggested.label} (${suggested.hint})`
+    : t("اختر نوع الشاحنة", "Choisissez le type de camion");
 
   /**
    * Merge a spoken transcript into the form: only the fields mentioned in this
@@ -200,7 +196,9 @@ export function OrderForm({ isHome = false }: { isHome?: boolean }) {
    */
   const applyParsed = async (text: string) => {
     if (!text.trim()) {
-      toast.info(t("ما فهمناش الكلام", "Texte non compris"), { description: t("عاود سجل بصوت واضح", "Réenregistrez avec une voix claire") });
+      toast.info(t("ما فهمناش الكلام", "Texte non compris"), {
+        description: t("عاود سجل بصوت واضح", "Réenregistrez avec une voix claire"),
+      });
       return;
     }
     // AI parser first (Darija spoken numbers/cities), local regex as fallback.
@@ -275,342 +273,398 @@ export function OrderForm({ isHome = false }: { isHome?: boolean }) {
 
     if (filled.length || cleared.length) {
       const parts = [...filled, ...cleared.map((f) => `${f} (${t("تمسحات", "effacé")})`)];
-      toast.success(correcting ? t("بدلنا ليك اللي غلطتي فيه", "Correction appliquée") : t("عمرنا ليك المعلومات", "Informations remplies"), {
-        description: parts.join("، "),
-      });
+      toast.success(
+        correcting
+          ? t("بدلنا ليك اللي غلطتي فيه", "Correction appliquée")
+          : t("عمرنا ليك المعلومات", "Informations remplies"),
+        {
+          description: parts.join("، "),
+        },
+      );
     } else if (missing.length) {
-      toast.info(t("ما سمعناش القيمة الجديدة", "Nouvelle valeur non entendue"), { description: t("عاود قول القيمة الصحيحة", "Redites la bonne valeur") });
-    } else {
-      toast.info(t("سمعناك ولكن ما لقيناش المعلومات", "Nous vous avons entendu mais aucune information utile n'a été trouvée"), {
-        description: t("قول مثلا: من كازا لمراكش، خضرة، بألف درهم", "Exemple: de Casablanca à Marrakech, légumes, pour 1000 MAD"),
+      toast.info(t("ما سمعناش القيمة الجديدة", "Nouvelle valeur non entendue"), {
+        description: t("عاود قول القيمة الصحيحة", "Redites la bonne valeur"),
       });
+    } else {
+      toast.info(
+        t(
+          "سمعناك ولكن ما لقيناش المعلومات",
+          "Nous vous avons entendu mais aucune information utile n'a été trouvée",
+        ),
+        {
+          description: t(
+            "قول مثلا: من كازا لمراكش، خضرة، بألف درهم",
+            "Exemple: de Casablanca à Marrakech, légumes, pour 1000 MAD",
+          ),
+        },
+      );
     }
   };
 
   return (
     <PhoneFrame>
       <div className="mol-brand flex min-h-screen flex-1 flex-col bg-background">
-      <AppHeader
-        title={t("طلب نقل بضاعة", "Demande de transport")}
-        subtitle={t("عمّر المعلومات وسير للعروض", "Remplissez les infos puis consultez les offres")}
-        showBack
-        backTo="/"
-      >
-      </AppHeader>
-      <ResumeWhereYouLeft />
-
-      <div className="px-5 pt-5">
-        {pendingDraft && (
-          <div className="mb-4 rounded-2xl border-2 border-primary bg-primary-soft p-4">
-            <p className="text-sm font-extrabold text-accent-foreground">
-              {t("عندك طلب غير مكتمل محفوظ", "Vous avez une demande incomplète sauvegardée")}
-            </p>
-            <p className="mt-1 text-xs font-semibold text-accent-foreground/80">
-              {[pendingDraft.pickup, pendingDraft.destination].filter(Boolean).join(" ← ") ||
-                pendingDraft.cargo}
-            </p>
-            <div className="mt-3 flex gap-2">
-              <button
-                type="button"
-                data-testid="resume-draft"
-                onClick={() => {
-                  const d = resumeDraft();
-                  if (!d) return;
-                  if (d.pickup) setPickup(d.pickup);
-                  if (d.destination) setDestination(d.destination);
-                  if (d.cargo) setCargo(d.cargo);
-                  if (d.capacity) setCapacity(d.capacity);
-                  if (d.truck) setTruck(d.truck);
-                  if (d.price) {
-                    setPrice(String(d.price));
-                    setPriceLocked(true);
-                  }
-                  if (d.pickupPoint) setPickupPoint(d.pickupPoint);
-                  if (d.destinationPoint) setDestinationPoint(d.destinationPoint);
-                  toast.success(t("رجعنا ليك الطلب غير المكتمل", "Demande incomplète restaurée"));
-                }}
-                className="flex-1 rounded-xl bg-primary px-3 py-2 text-sm font-extrabold text-primary-foreground"
-              >
-                {t("متابعة الطلب غير المكتمل", "Reprendre la demande incomplète")}
-              </button>
-              <button
-                type="button"
-                onClick={discardDraft}
-                className="rounded-xl border-2 border-border bg-card px-3 py-2 text-sm font-bold"
-              >
-                {t("مسح", "Supprimer")}
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="mb-4 grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            data-testid="new-request"
-            onClick={() => {
-              resetForm();
-              toast.success(t("طلب جديد", "Nouvelle demande"), {
-                description: t("الخانات ولات خاوية", "Les champs ont été vidés"),
-              });
-            }}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-border bg-card px-4 py-3 text-sm font-extrabold text-foreground active:scale-[0.98]"
-          >
-            <Boxes className="size-5 text-primary" />
-            {t("طلب جديد", "Nouvelle demande")}
-          </button>
-          <Link
-            to="/my-requests"
-            className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-border bg-card px-4 py-3 text-sm font-extrabold text-foreground active:scale-[0.98]"
-          >
-            <ClipboardList className="size-5 text-primary" />
-            {t("طلباتي", "Mes demandes")}
-          </Link>
-        </div>
-        {draft?.voiceNote && (
-          <div className="mt-4">
-            <VoiceNotePlayer
-              title={t("التسجيل المرفق بالطلب", "Enregistrement vocal joint à la demande")}
-              duration={draft.voiceNote.duration}
-              transcript={draft.voiceNote.transcript}
-              audioUrl={draft.voiceNote.audioUrl}
-            />
-          </div>
-        )}
-      </div>
-
-
-      <form
-        className="flex-1 space-y-6 px-5 py-6"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          // منع الضغط المتكرر: ما كنسمحوش بإرسال ثاني قبل ما يكمل الأول.
-          if (submitting) return;
-          // تحقق قبل الإرسال: ما كنسجلوش طلب ناقص ولا بثمن 0.
-          const finalPrice = Number(price) || 0;
-          const missing: string[] = [];
-          if (!pickup.trim()) missing.push(t("نقطة الانطلاق", "Point de départ"));
-          if (!destination.trim()) missing.push(t("الوجهة", "Destination"));
-          if (!cargo.trim()) missing.push(t("نوع السلعة", "Type de marchandise"));
-          if (!truck) missing.push(t("نوع الشاحنة", "Type de camion"));
-          if (!hasRoute) missing.push(t("نقطتين مختلفتين على الخريطة", "Deux points différents sur la carte"));
-          if (missing.length) {
-            toast.error(t("معلومات ناقصة", "Informations manquantes"), {
-              description: `${t("كمّل", "Complétez")}: ${missing.join("، ")}`,
-            });
-            return;
-          }
-          if (finalPrice <= 0) {
-            toast.error(t("الثمن غير صالح", "Prix invalide"), {
-              description: t("اختر نوع الشاحنة والنقط باش يتحسب الثمن، ولا كتبو بيدك.", "Choisissez le camion et les points pour calculer le prix, ou saisissez-le manuellement."),
-            });
-            return;
-          }
-          // Block autosave before publish resets the store, otherwise this render can
-          // write the previously selected truck back into the fresh draft.
-          resettingFormRef.current = true;
-          setSubmitting(true);
-
-          try {
-            await publishLoad({
-              pickup,
-              destination,
-              pickupPoint,
-              destinationPoint,
-              cargo,
-              truck,
-              capacity,
-              price: Number(price) || 0,
-            });
-          } catch (err) {
-            resettingFormRef.current = false;
-            setSubmitting(false);
-            console.error("[hamoula] إرسال الطلب فشل", err);
-            toast.error(t("ما تسجلش الطلب", "La demande n'a pas été enregistrée"), {
-              description: t("وقع مشكل فالحفظ. عاود المحاولة من فضلك.", "Un problème est survenu lors de l'enregistrement. Réessayez."),
-            });
-            return;
-          }
-          setSubmitting(false);
-          playSfx("success");
-          // Clear the on-screen draft AND the stored one so the next request starts empty.
-          resetForm();
-
-          toast.success(t("تم إرسال الطلب", "Demande envoyée"), { description: t("كنقلبو على شاحنات قريبة منك", "Nous cherchons des camions proches de vous") });
-          navigate({ to: "/offers" });
-        }}
-      >
-        <CityField
-          label={t("نقطة الانطلاق", "Point de départ")}
-          icon={<MapPin className="size-5 text-primary" />}
-          value={pickup}
-          showGps
-          onChange={setPickup}
-          onPick={(label, point) => {
-            setPickup(label);
-            setPickupPoint(point);
-          }}
-          placeholder={t("كتب المدينة: الدار البيضاء / Casablanca", "Écrivez la ville : Casablanca")}
-        />
-
-        <CityField
-          label={t("الوجهة", "Destination")}
-          icon={<Navigation className="size-5 text-primary" />}
-          value={destination}
-          onChange={setDestination}
-          onPick={(label, point) => {
-            setDestination(label);
-            setDestinationPoint(point);
-          }}
-          placeholder={t("كتب المدينة: مراكش / Marrakech", "Écrivez la ville : Marrakech")}
-        />
-
-        <div>
-          <label className="mb-2 block text-sm font-bold">{t("GPS والخريطة", "GPS et carte")}</label>
-          <ClientOnly fallback={<MapSkeleton />}>
-            <Suspense fallback={<MapSkeleton />}>
-              <MapPicker
-                pickup={pickupPoint}
-                destination={destinationPoint}
-                onChange={(mode, point) =>
-                  mode === "pickup" ? setPickupPoint(point) : setDestinationPoint(point)
-                }
-              />
-            </Suspense>
-          </ClientOnly>
-          {hasRoute && (
-            <div className="mt-2 flex items-center justify-between rounded-2xl border-2 border-border bg-secondary px-3 py-2 text-xs font-bold">
-              <span className="text-primary">{t("المسافة التقريبية", "Distance approximative")}: {roadKm} {fr ? "km" : "كلم"}</span>
-              <span className="text-foreground">{t("مدة الطريق", "Durée du trajet")}: {travelTimeLabel(roadKm)}</span>
-            </div>
+        <AppHeader
+          title={t("طلب نقل بضاعة", "Demande de transport")}
+          subtitle={t(
+            "عمّر المعلومات وسير للعروض",
+            "Remplissez les infos puis consultez les offres",
           )}
+          showBack
+          backTo="/"
+        ></AppHeader>
+        <ResumeWhereYouLeft />
 
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("ضغط على الخريطة باش تبدل النقطة، ولا حرك العلامة بيدك.", "Appuyez sur la carte pour changer un point, ou déplacez le marqueur.")}
-          </p>
-        </div>
-
-        <CargoField value={cargo} onChange={setCargo} />
-
-        <NotesField value={notes} onChange={setNotes} />
-
-
-
-
-
-        <div className="rounded-3xl border-2 border-primary/25 bg-card p-4 shadow-soft">
-          <p className="text-center text-lg font-extrabold">{t("نوع الشاحنة", "Type de camion")}</p>
-          <p className="mt-1 text-center text-xs font-semibold text-muted-foreground">
-            {t("اختر نوع الشاحنة المناسبة لبضاعتك", "Choisissez le type de camion adapté à votre marchandise")}
-          </p>
-
-          <div className="mt-4 grid grid-cols-4 gap-2">
-            {truckTypes.map((t) => {
-              const active = truck === t.id;
-              return (
+        <div className="px-5 pt-5">
+          {pendingDraft && (
+            <div className="mb-4 rounded-2xl border-2 border-primary bg-primary-soft p-4">
+              <p className="text-sm font-extrabold text-accent-foreground">
+                {t("عندك طلب غير مكتمل محفوظ", "Vous avez une demande incomplète sauvegardée")}
+              </p>
+              <p className="mt-1 text-xs font-semibold text-accent-foreground/80">
+                {[pendingDraft.pickup, pendingDraft.destination].filter(Boolean).join(" ← ") ||
+                  pendingDraft.cargo}
+              </p>
+              <div className="mt-3 flex gap-2">
                 <button
-                  key={t.id}
                   type="button"
-                  aria-pressed={active}
-                  onClick={() => setTruck(t.id)}
-                  className={`relative overflow-hidden rounded-2xl border-2 p-1.5 text-center transition active:scale-[0.97] ${
-                    active
-                      ? "border-primary bg-primary-soft shadow-soft ring-2 ring-primary/25"
-                      : "border-border bg-background"
-                  }`}
+                  data-testid="resume-draft"
+                  onClick={() => {
+                    const d = resumeDraft();
+                    if (!d) return;
+                    if (d.pickup) setPickup(d.pickup);
+                    if (d.destination) setDestination(d.destination);
+                    if (d.cargo) setCargo(d.cargo);
+                    if (d.capacity) setCapacity(d.capacity);
+                    if (d.truck) setTruck(d.truck);
+                    if (d.price) {
+                      setPrice(String(d.price));
+                      setPriceLocked(true);
+                    }
+                    if (d.pickupPoint) setPickupPoint(d.pickupPoint);
+                    if (d.destinationPoint) setDestinationPoint(d.destinationPoint);
+                    toast.success(t("رجعنا ليك الطلب غير المكتمل", "Demande incomplète restaurée"));
+                  }}
+                  className="flex-1 rounded-xl bg-primary px-3 py-2 text-sm font-extrabold text-primary-foreground"
                 >
-                  {active && (
-                    <span className="absolute left-1 top-1 z-10 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground">
-                      <Check className="size-3.5" />
-                    </span>
-                  )}
-                  <img
-                    src={TRUCK_IMAGES[t.id]}
-                    alt={t.label}
-                    loading="lazy"
-                    width={944}
-                    height={704}
-                    className="mx-auto h-12 w-full object-contain"
-                  />
-                  <span className="mt-1 block text-[10px] font-extrabold leading-tight text-foreground">
-                    {t.label}
-                  </span>
-                  <span className="mt-0.5 block text-[9px] font-bold text-muted-foreground">
-                    {t.hint}
-                  </span>
+                  {t("متابعة الطلب غير المكتمل", "Reprendre la demande incomplète")}
                 </button>
-              );
-            })}
-          </div>
-        </div>
-
-
-
-        <div>
-          <label className="mb-2 block text-sm font-bold">
-            {priceLocked ? t("الثمن المقترح", "Prix proposé") : t("الثمن التقديري (قابل للتفاوض)", "Prix estimé (négociable)")}
-          </label>
-          <div className="flex items-center gap-3 rounded-2xl border-2 border-border bg-card px-4 py-3 focus-within:border-primary">
-            <Banknote className="size-5 text-primary" />
-            <input
-              inputMode="numeric"
-              value={price}
-              onChange={(e) => {
-                setPrice(e.target.value.replace(/\D/g, ""));
-                setPriceLocked(true);
-              }}
-              className="w-full bg-transparent text-2xl font-extrabold outline-none"
-            />
-            <span className="text-sm font-bold text-muted-foreground">{fr ? "MAD" : "درهم"}</span>
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {priceLocked
-              ? t("هادا هو الثمن ديالك — ما غنبدلوهش.", "C'est votre prix — il ne sera pas modifié.")
-              : suggested
-                ? `${t("ثمن تقديري فقط وقابل للتفاوض", "Prix estimé et négociable")} — ${t("محسوب حسب المسافة", "calculé selon la distance")} (${roadKm} ${fr ? "km" : "كلم"}) ${t("والشاحنة", "et le camion")} (${suggested.label} — ${suggested.hint}).`
-                : t("ثمن تقديري فقط وقابل للتفاوض — اختر نوع الشاحنة باش يبان الثمن.", "Prix estimé et négociable — choisissez le camion pour afficher le prix.")}
-          </p>
-          <p className="mt-1 text-[11px] font-bold text-primary">
-            ⚠️ {t("الثمن تقديري فقط وقابل للتفاوض مع صاحب الشاحنة.", "Le prix est estimatif et négociable avec le chauffeur.")}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3 rounded-3xl border-2 border-primary/20 bg-primary-soft/60 p-4">
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-card">
-            <ShieldCheck className="size-6 text-primary" />
-          </span>
-          <span className="block">
-            <span className="block text-sm font-extrabold text-foreground">{t("شحن آمن ومضمون", "Transport sûr et garanti")}</span>
-            <span className="block text-xs font-semibold text-muted-foreground">
-              {t("كنحرصو على سلامة بضاعتك من الانطلاق حتى التسليم", "Nous veillons à la sécurité de votre marchandise du départ à la livraison")}
-            </span>
-          </span>
-        </div>
-
-
-
-        <StickyActions>
-          <button
-            type="submit"
-            disabled={submitting}
-            aria-busy={submitting}
-            className="gradient-primary min-h-14 w-full rounded-2xl py-4 text-lg font-extrabold text-primary-foreground shadow-soft active:opacity-90 disabled:opacity-60"
-          >
-            {submitting ? t("كنسيفطو الطلب…", "Envoi en cours…") : t("إرسال الطلب", "Envoyer la demande")}
-          </button>
-
-          {!isHome && (
-            <Link
-              to="/"
-              className="flex min-h-11 items-center justify-center gap-2 py-1 text-sm font-semibold text-muted-foreground"
-            >
-              <ArrowRight className="size-4" />
-              {t("رجوع", "Retour")}
-            </Link>
+                <button
+                  type="button"
+                  onClick={discardDraft}
+                  className="rounded-xl border-2 border-border bg-card px-3 py-2 text-sm font-bold"
+                >
+                  {t("مسح", "Supprimer")}
+                </button>
+              </div>
+            </div>
           )}
-        </StickyActions>
 
-      </form>
+          <div className="mb-4 grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              data-testid="new-request"
+              onClick={() => {
+                resetForm();
+                toast.success(t("طلب جديد", "Nouvelle demande"), {
+                  description: t("الخانات ولات خاوية", "Les champs ont été vidés"),
+                });
+              }}
+              className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-border bg-card px-4 py-3 text-sm font-extrabold text-foreground active:scale-[0.98]"
+            >
+              <Boxes className="size-5 text-primary" />
+              {t("طلب جديد", "Nouvelle demande")}
+            </button>
+            <Link
+              to="/my-requests"
+              className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-border bg-card px-4 py-3 text-sm font-extrabold text-foreground active:scale-[0.98]"
+            >
+              <ClipboardList className="size-5 text-primary" />
+              {t("طلباتي", "Mes demandes")}
+            </Link>
+          </div>
+          {draft?.voiceNote && (
+            <div className="mt-4">
+              <VoiceNotePlayer
+                title={t("التسجيل المرفق بالطلب", "Enregistrement vocal joint à la demande")}
+                duration={draft.voiceNote.duration}
+                transcript={draft.voiceNote.transcript}
+                audioUrl={draft.voiceNote.audioUrl}
+              />
+            </div>
+          )}
+        </div>
+
+        <form
+          className="flex-1 space-y-6 px-5 py-6"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            // منع الضغط المتكرر: ما كنسمحوش بإرسال ثاني قبل ما يكمل الأول.
+            if (submitting) return;
+            // تحقق قبل الإرسال: ما كنسجلوش طلب ناقص ولا بثمن 0.
+            const finalPrice = Number(price) || 0;
+            const missing: string[] = [];
+            if (!pickup.trim()) missing.push(t("نقطة الانطلاق", "Point de départ"));
+            if (!destination.trim()) missing.push(t("الوجهة", "Destination"));
+            if (!cargo.trim()) missing.push(t("نوع السلعة", "Type de marchandise"));
+            if (!truck) missing.push(t("نوع الشاحنة", "Type de camion"));
+            if (!hasRoute)
+              missing.push(t("نقطتين مختلفتين على الخريطة", "Deux points différents sur la carte"));
+            if (missing.length) {
+              toast.error(t("معلومات ناقصة", "Informations manquantes"), {
+                description: `${t("كمّل", "Complétez")}: ${missing.join("، ")}`,
+              });
+              return;
+            }
+            if (finalPrice <= 0) {
+              toast.error(t("الثمن غير صالح", "Prix invalide"), {
+                description: t(
+                  "اختر نوع الشاحنة والنقط باش يتحسب الثمن، ولا كتبو بيدك.",
+                  "Choisissez le camion et les points pour calculer le prix, ou saisissez-le manuellement.",
+                ),
+              });
+              return;
+            }
+            // Block autosave before publish resets the store, otherwise this render can
+            // write the previously selected truck back into the fresh draft.
+            resettingFormRef.current = true;
+            setSubmitting(true);
+
+            try {
+              await publishLoad({
+                pickup,
+                destination,
+                pickupPoint,
+                destinationPoint,
+                cargo,
+                truck,
+                capacity,
+                price: Number(price) || 0,
+              });
+            } catch (err) {
+              resettingFormRef.current = false;
+              setSubmitting(false);
+              console.error("[hamoula] إرسال الطلب فشل", err);
+              toast.error(t("ما تسجلش الطلب", "La demande n'a pas été enregistrée"), {
+                description: t(
+                  "وقع مشكل فالحفظ. عاود المحاولة من فضلك.",
+                  "Un problème est survenu lors de l'enregistrement. Réessayez.",
+                ),
+              });
+              return;
+            }
+            setSubmitting(false);
+            playSfx("success");
+            // Clear the on-screen draft AND the stored one so the next request starts empty.
+            resetForm();
+
+            toast.success(t("تم إرسال الطلب", "Demande envoyée"), {
+              description: t(
+                "كنقلبو على شاحنات قريبة منك",
+                "Nous cherchons des camions proches de vous",
+              ),
+            });
+            navigate({ to: "/offers" });
+          }}
+        >
+          <CityField
+            label={t("نقطة الانطلاق", "Point de départ")}
+            icon={<MapPin className="size-5 text-primary" />}
+            value={pickup}
+            showGps
+            onChange={setPickup}
+            onPick={(label, point) => {
+              setPickup(label);
+              setPickupPoint(point);
+            }}
+            placeholder={t(
+              "كتب المدينة: الدار البيضاء / Casablanca",
+              "Écrivez la ville : Casablanca",
+            )}
+          />
+
+          <CityField
+            label={t("الوجهة", "Destination")}
+            icon={<Navigation className="size-5 text-primary" />}
+            value={destination}
+            onChange={setDestination}
+            onPick={(label, point) => {
+              setDestination(label);
+              setDestinationPoint(point);
+            }}
+            placeholder={t("كتب المدينة: مراكش / Marrakech", "Écrivez la ville : Marrakech")}
+          />
+
+          <div>
+            <label className="mb-2 block text-sm font-bold">
+              {t("GPS والخريطة", "GPS et carte")}
+            </label>
+            <ClientOnly fallback={<MapSkeleton />}>
+              <Suspense fallback={<MapSkeleton />}>
+                <MapPicker
+                  pickup={pickupPoint}
+                  destination={destinationPoint}
+                  onChange={(mode, point) =>
+                    mode === "pickup" ? setPickupPoint(point) : setDestinationPoint(point)
+                  }
+                />
+              </Suspense>
+            </ClientOnly>
+            {hasRoute && (
+              <div className="mt-2 flex items-center justify-between rounded-2xl border-2 border-border bg-secondary px-3 py-2 text-xs font-bold">
+                <span className="text-primary">
+                  {t("المسافة التقريبية", "Distance approximative")}: {roadKm} {fr ? "km" : "كلم"}
+                </span>
+                <span className="text-foreground">
+                  {t("مدة الطريق", "Durée du trajet")}: {travelTimeLabel(roadKm)}
+                </span>
+              </div>
+            )}
+
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t(
+                "ضغط على الخريطة باش تبدل النقطة، ولا حرك العلامة بيدك.",
+                "Appuyez sur la carte pour changer un point, ou déplacez le marqueur.",
+              )}
+            </p>
+          </div>
+
+          <CargoField value={cargo} onChange={setCargo} />
+
+          <NotesField value={notes} onChange={setNotes} />
+
+          <div className="rounded-3xl border-2 border-primary/25 bg-card p-4 shadow-soft">
+            <p className="text-center text-lg font-extrabold">
+              {t("نوع الشاحنة", "Type de camion")}
+            </p>
+            <p className="mt-1 text-center text-xs font-semibold text-muted-foreground">
+              {t(
+                "اختر نوع الشاحنة المناسبة لبضاعتك",
+                "Choisissez le type de camion adapté à votre marchandise",
+              )}
+            </p>
+
+            <div className="mt-4 grid grid-cols-4 gap-2">
+              {truckTypes.map((t) => {
+                const active = truck === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setTruck(t.id)}
+                    className={`relative overflow-hidden rounded-2xl border-2 p-1.5 text-center transition active:scale-[0.97] ${
+                      active
+                        ? "border-primary bg-primary-soft shadow-soft ring-2 ring-primary/25"
+                        : "border-border bg-background"
+                    }`}
+                  >
+                    {active && (
+                      <span className="absolute left-1 top-1 z-10 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground">
+                        <Check className="size-3.5" />
+                      </span>
+                    )}
+                    <img
+                      src={TRUCK_IMAGES[t.id]}
+                      alt={t.label}
+                      loading="lazy"
+                      width={944}
+                      height={704}
+                      className="mx-auto h-12 w-full object-contain"
+                    />
+                    <span className="mt-1 block text-[10px] font-extrabold leading-tight text-foreground">
+                      {t.label}
+                    </span>
+                    <span className="mt-0.5 block text-[9px] font-bold text-muted-foreground">
+                      {t.hint}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-bold">
+              {priceLocked
+                ? t("الثمن المقترح", "Prix proposé")
+                : t("الثمن التقديري (قابل للتفاوض)", "Prix estimé (négociable)")}
+            </label>
+            <div className="flex items-center gap-3 rounded-2xl border-2 border-border bg-card px-4 py-3 focus-within:border-primary">
+              <Banknote className="size-5 text-primary" />
+              <input
+                inputMode="numeric"
+                value={price}
+                onChange={(e) => {
+                  setPrice(e.target.value.replace(/\D/g, ""));
+                  setPriceLocked(true);
+                }}
+                className="w-full bg-transparent text-2xl font-extrabold outline-none"
+              />
+              <span className="text-sm font-bold text-muted-foreground">{fr ? "MAD" : "درهم"}</span>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {priceLocked
+                ? t(
+                    "هادا هو الثمن ديالك — ما غنبدلوهش.",
+                    "C'est votre prix — il ne sera pas modifié.",
+                  )
+                : suggested
+                  ? `${t("ثمن تقديري فقط وقابل للتفاوض", "Prix estimé et négociable")} — ${t("محسوب حسب المسافة", "calculé selon la distance")} (${roadKm} ${fr ? "km" : "كلم"}) ${t("والشاحنة", "et le camion")} (${suggested.label} — ${suggested.hint}).`
+                  : t(
+                      "ثمن تقديري فقط وقابل للتفاوض — اختر نوع الشاحنة باش يبان الثمن.",
+                      "Prix estimé et négociable — choisissez le camion pour afficher le prix.",
+                    )}
+            </p>
+            <p className="mt-1 text-[11px] font-bold text-primary">
+              ⚠️{" "}
+              {t(
+                "الثمن تقديري فقط وقابل للتفاوض مع صاحب الشاحنة.",
+                "Le prix est estimatif et négociable avec le chauffeur.",
+              )}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-3xl border-2 border-primary/20 bg-primary-soft/60 p-4">
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-card">
+              <ShieldCheck className="size-6 text-primary" />
+            </span>
+            <span className="block">
+              <span className="block text-sm font-extrabold text-foreground">
+                {t("شحن آمن ومضمون", "Transport sûr et garanti")}
+              </span>
+              <span className="block text-xs font-semibold text-muted-foreground">
+                {t(
+                  "كنحرصو على سلامة بضاعتك من الانطلاق حتى التسليم",
+                  "Nous veillons à la sécurité de votre marchandise du départ à la livraison",
+                )}
+              </span>
+            </span>
+          </div>
+
+          <StickyActions>
+            <button
+              type="submit"
+              disabled={submitting}
+              aria-busy={submitting}
+              className="gradient-primary min-h-14 w-full rounded-2xl py-4 text-lg font-extrabold text-primary-foreground shadow-soft active:opacity-90 disabled:opacity-60"
+            >
+              {submitting
+                ? t("كنسيفطو الطلب…", "Envoi en cours…")
+                : t("إرسال الطلب", "Envoyer la demande")}
+            </button>
+
+            {!isHome && (
+              <Link
+                to="/"
+                className="flex min-h-11 items-center justify-center gap-2 py-1 text-sm font-semibold text-muted-foreground"
+              >
+                <ArrowRight className="size-4" />
+                {t("رجوع", "Retour")}
+              </Link>
+            )}
+          </StickyActions>
+        </form>
       </div>
     </PhoneFrame>
   );
@@ -624,7 +678,10 @@ function CargoField({ value, onChange }: { value: string; onChange: (v: string) 
     mode: "cargo",
     silenceMs: 2000,
     onText: (text) => {
-      const spoken = text.replace(/[.،,!؟?]/g, " ").replace(/\s+/g, " ").trim();
+      const spoken = text
+        .replace(/[.،,!؟?]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
       if (!spoken) {
         toast.info(t("ما سمعناش السلعة — عاود سجل", "Marchandise non entendue — réenregistrez"));
         return;
@@ -639,7 +696,9 @@ function CargoField({ value, onChange }: { value: string; onChange: (v: string) 
 
   return (
     <div data-testid="cargo-field">
-      <label className="mb-2 block text-sm font-bold">{t("نوع السلعة", "Type de marchandise")}</label>
+      <label className="mb-2 block text-sm font-bold">
+        {t("نوع السلعة", "Type de marchandise")}
+      </label>
       <div className="flex items-center gap-3 rounded-2xl border-2 border-border bg-card px-4 py-3 focus-within:border-primary">
         <Boxes className="size-5 text-primary" />
         <input
@@ -667,7 +726,9 @@ function CargoField({ value, onChange }: { value: string; onChange: (v: string) 
       </div>
       {busy && (
         <p className="mt-1 text-xs font-bold text-primary">
-          {dictation.state === "listening" ? t("كنسمعك... قول نوع السلعة", "Je vous écoute... dites le type de marchandise") : t("كنعالجو...", "Traitement en cours...")}
+          {dictation.state === "listening"
+            ? t("كنسمعك... قول نوع السلعة", "Je vous écoute... dites le type de marchandise")
+            : t("كنعالجو...", "Traitement en cours...")}
         </p>
       )}
     </div>
@@ -682,7 +743,10 @@ function NotesField({ value, onChange }: { value: string; onChange: (v: string) 
     mode: "general",
     silenceMs: 2000,
     onText: (text) => {
-      const spoken = text.replace(/[.،,!؟?]/g, " ").replace(/\s+/g, " ").trim();
+      const spoken = text
+        .replace(/[.،,!؟?]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
       if (!spoken) {
         toast.info(t("ما سمعناش الملاحظة — عاود سجل", "Note non entendue — réenregistrez"));
         return;
@@ -697,13 +761,18 @@ function NotesField({ value, onChange }: { value: string; onChange: (v: string) 
 
   return (
     <div data-testid="notes-field">
-      <label className="mb-2 block text-sm font-bold">{t("ملاحظات اختيارية", "Notes facultatives")}</label>
+      <label className="mb-2 block text-sm font-bold">
+        {t("ملاحظات اختيارية", "Notes facultatives")}
+      </label>
       <div className="flex items-start gap-3 rounded-2xl border-2 border-border bg-card px-4 py-3 focus-within:border-primary">
         <NotebookPen className="mt-1 size-5 shrink-0 text-primary" />
         <textarea
           value={value}
           rows={3}
-          placeholder={t("مثال: التحميل سهل، التسليم قبل الخمسة...", "Exemple : chargement facile, livraison avant 17h...")}
+          placeholder={t(
+            "مثال: التحميل سهل، التسليم قبل الخمسة...",
+            "Exemple : chargement facile, livraison avant 17h...",
+          )}
           onChange={(e) => onChange(e.target.value)}
           className="min-h-20 w-full resize-none bg-transparent text-base font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground"
         />
@@ -726,7 +795,9 @@ function NotesField({ value, onChange }: { value: string; onChange: (v: string) 
       </div>
       {busy && (
         <p className="mt-1 text-xs font-bold text-primary">
-          {dictation.state === "listening" ? t("كنسمعك... قول الملاحظة", "Je vous écoute... dites la note") : t("كنعالجو...", "Traitement en cours...")}
+          {dictation.state === "listening"
+            ? t("كنسمعك... قول الملاحظة", "Je vous écoute... dites la note")
+            : t("كنعالجو...", "Traitement en cours...")}
         </p>
       )}
     </div>

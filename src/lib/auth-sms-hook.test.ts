@@ -2,7 +2,12 @@ import { createHmac } from "crypto";
 import { describe, expect, it } from "vitest";
 import { normalizeMoroccoE164, verifyStandardWebhookSignature } from "./auth-sms-hook";
 
-function signedHeaders(args: { secret: string; rawBody: string; timestamp: number; headerMode?: "webhook" | "svix" }) {
+function signedHeaders(args: {
+  secret: string;
+  rawBody: string;
+  timestamp: number;
+  headerMode?: "webhook" | "svix";
+}) {
   const { secret, rawBody, timestamp, headerMode = "webhook" } = args;
   const id = "msg_123";
   const base64Secret = secret.replace(/^v1,?/, "").replace(/^whsec_/, "");
@@ -51,31 +56,23 @@ describe("verifyStandardWebhookSignature", () => {
 
   it("accepts valid webhook-* signature", () => {
     const headers = signedHeaders({ secret, rawBody, timestamp, headerMode: "webhook" });
-    expect(
-      verifyStandardWebhookSignature({ rawBody, headers, secret, nowMs }),
-    ).toBe(true);
+    expect(verifyStandardWebhookSignature({ rawBody, headers, secret, nowMs })).toBe(true);
   });
 
   it("accepts valid svix-* signature", () => {
     const headers = signedHeaders({ secret, rawBody, timestamp, headerMode: "svix" });
-    expect(
-      verifyStandardWebhookSignature({ rawBody, headers, secret, nowMs }),
-    ).toBe(true);
+    expect(verifyStandardWebhookSignature({ rawBody, headers, secret, nowMs })).toBe(true);
   });
 
   it("rejects stale timestamp", () => {
     const staleTs = timestamp - 60 * 60;
     const headers = signedHeaders({ secret, rawBody, timestamp: staleTs, headerMode: "webhook" });
-    expect(
-      verifyStandardWebhookSignature({ rawBody, headers, secret, nowMs }),
-    ).toBe(false);
+    expect(verifyStandardWebhookSignature({ rawBody, headers, secret, nowMs })).toBe(false);
   });
 
   it("rejects invalid signature", () => {
     const headers = signedHeaders({ secret, rawBody, timestamp, headerMode: "webhook" });
     headers.set("webhook-signature", "v1,not-valid");
-    expect(
-      verifyStandardWebhookSignature({ rawBody, headers, secret, nowMs }),
-    ).toBe(false);
+    expect(verifyStandardWebhookSignature({ rawBody, headers, secret, nowMs })).toBe(false);
   });
 });

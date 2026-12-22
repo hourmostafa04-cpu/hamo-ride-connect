@@ -15,44 +15,44 @@ export const ensureDemoAuthUser = createServerFn({ method: "POST" })
     role: data?.role === "driver" ? ("driver" as const) : ("shipper" as const),
   }))
   .handler(async ({ data }) => {
-  const demoEnabled =
-    process.env["NODE_ENV"] !== "production" && process.env["DEMO_LOGIN_ENABLED"] !== "false";
-  if (!demoEnabled) throw new Error("Demo login is disabled");
+    const demoEnabled =
+      process.env["NODE_ENV"] !== "production" && process.env["DEMO_LOGIN_ENABLED"] !== "false";
+    if (!demoEnabled) throw new Error("Demo login is disabled");
 
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  // كل دور عندو مستخدم Auth مستقل (هوية مختلفة فعلياً).
-  const demo = DEMO_USERS[data.role];
-  const email = `demo${demo.phone}@hamoula.test`;
-  const password = `hamoula-demo-${demo.phone}`;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // كل دور عندو مستخدم Auth مستقل (هوية مختلفة فعلياً).
+    const demo = DEMO_USERS[data.role];
+    const email = `demo${demo.phone}@hamoula.test`;
+    const password = `hamoula-demo-${demo.phone}`;
 
-  const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
+    const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+    });
+
+    let userId = created?.user?.id ?? null;
+    if (!userId && error) {
+      // المستخدم التجريبي كاين من قبل — نجيبوه من اللائحة.
+      const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 200 });
+      userId = list?.users.find((u) => u.email === email)?.id ?? null;
+    }
+    if (!userId) throw new Error("demo auth user unavailable");
+
+    // صف الحساب التجريبي ديال هاد الدور، مربوط بمستخدمو.
+    const { error: appUserError } = await supabaseAdmin.from("app_users").upsert(
+      {
+        phone: demo.phone,
+        name: "حساب تجريبي",
+        role: demo.role,
+        user_id: userId,
+        ...(demo.role === "driver"
+          ? { truck_tons: "3.5", truck_type: "شاحنة مغلقة", available: true }
+          : {}),
+      } as never,
+      { onConflict: "phone" },
+    );
+    if (appUserError) throw new Error(appUserError.message);
+
+    return { email, password, userId };
   });
-
-  let userId = created?.user?.id ?? null;
-  if (!userId && error) {
-    // المستخدم التجريبي كاين من قبل — نجيبوه من اللائحة.
-    const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 200 });
-    userId = list?.users.find((u) => u.email === email)?.id ?? null;
-  }
-  if (!userId) throw new Error("demo auth user unavailable");
-
-  // صف الحساب التجريبي ديال هاد الدور، مربوط بمستخدمو.
-  const { error: appUserError } = await supabaseAdmin.from("app_users").upsert(
-    {
-      phone: demo.phone,
-      name: "حساب تجريبي",
-      role: demo.role,
-      user_id: userId,
-      ...(demo.role === "driver"
-        ? { truck_tons: "3.5", truck_type: "شاحنة مغلقة", available: true }
-        : {}),
-    } as never,
-    { onConflict: "phone" },
-  );
-  if (appUserError) throw new Error(appUserError.message);
-
-  return { email, password, userId };
-});

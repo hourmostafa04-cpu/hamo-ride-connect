@@ -117,7 +117,12 @@ export const WELCOME_MESSAGE =
 export function VoiceBanner({ message }: { message?: string }) {
   const fr = useAppLanguage() === "fr";
   const t = (ar: string, frText: string) => (fr ? frText : ar);
-  const resolvedMessage = message ?? t(WELCOME_MESSAGE, "Bienvenue sur Hamoula, définissez le point de chargement et la destination, ou enregistrez votre demande par la voix");
+  const resolvedMessage =
+    message ??
+    t(
+      WELCOME_MESSAGE,
+      "Bienvenue sur Hamoula, définissez le point de chargement et la destination, ou enregistrez votre demande par la voix",
+    );
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => () => stopSpeaking(), []);
@@ -146,7 +151,11 @@ export function VoiceBanner({ message }: { message?: string }) {
       <div className="mt-3 flex items-center gap-3">
         <button
           onClick={toggle}
-          aria-label={playing ? t("إيقاف الإرشاد الصوتي", "Arrêter le guide vocal") : t("تشغيل الإرشاد الصوتي", "Lancer le guide vocal")}
+          aria-label={
+            playing
+              ? t("إيقاف الإرشاد الصوتي", "Arrêter le guide vocal")
+              : t("تشغيل الإرشاد الصوتي", "Lancer le guide vocal")
+          }
           className="flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-5 text-base font-extrabold text-primary-foreground active:opacity-90"
         >
           {playing ? <Pause className="size-6" /> : <Play className="size-6" />}
@@ -247,7 +256,11 @@ export function VoiceNotePlayer({
       <div className="flex items-center gap-3">
         <button
           onClick={toggle}
-          aria-label={playing ? t("إيقاف التسجيل الصوتي", "Arrêter l'audio") : t("تشغيل التسجيل الصوتي", "Lire l'audio")}
+          aria-label={
+            playing
+              ? t("إيقاف التسجيل الصوتي", "Arrêter l'audio")
+              : t("تشغيل التسجيل الصوتي", "Lire l'audio")
+          }
           className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground active:opacity-90"
         >
           {playing ? <Pause className="size-6" /> : <Play className="size-6" />}
@@ -344,7 +357,12 @@ export function VoiceRecorderSheet({
     const blob = await handle.stop();
     if (!blob) {
       finishingRef.current = false;
-      setError(t("ما سمعنا والو — عاود سجل قريب من الميكرو", "Aucun son capté — rapprochez-vous du micro et réessayez"));
+      setError(
+        t(
+          "ما سمعنا والو — عاود سجل قريب من الميكرو",
+          "Aucun son capté — rapprochez-vous du micro et réessayez",
+        ),
+      );
       return;
     }
     const url = URL.createObjectURL(blob);
@@ -443,7 +461,8 @@ export function VoiceRecorderSheet({
     if (text) onTranscript?.(text);
     onSend({
       duration: Math.max(seconds, 1),
-      transcript: text || (audioUrl ? t("رسالة صوتية مسجلة", "Message vocal enregistré") : transcript),
+      transcript:
+        text || (audioUrl ? t("رسالة صوتية مسجلة", "Message vocal enregistré") : transcript),
       ...(audioUrl ? { audioUrl } : {}),
     });
     urlRef.current = null;
@@ -467,7 +486,12 @@ export function VoiceRecorderSheet({
               {recording ? title : t("مراجعة التسجيل", "Vérifier l'enregistrement")}
             </h2>
             <p className="mt-1 text-center text-sm font-semibold text-muted-foreground">
-              {recording ? hint : t("سمع التسجيل وتأكد من الكلام قبل ما تبعث", "Écoutez l'enregistrement et vérifiez le texte avant l'envoi")}
+              {recording
+                ? hint
+                : t(
+                    "سمع التسجيل وتأكد من الكلام قبل ما تبعث",
+                    "Écoutez l'enregistrement et vérifiez le texte avant l'envoi",
+                  )}
             </p>
           </div>
           <button
@@ -486,9 +510,14 @@ export function VoiceRecorderSheet({
 
         {confirmClose ? (
           <div className="mt-6 flex flex-col items-center gap-4">
-            <p className="text-center text-lg font-extrabold">{t("هل تريد إلغاء التسجيل؟", "Voulez-vous annuler l'enregistrement ?")}</p>
+            <p className="text-center text-lg font-extrabold">
+              {t("هل تريد إلغاء التسجيل؟", "Voulez-vous annuler l'enregistrement ?")}
+            </p>
             <p className="text-center text-sm font-semibold text-muted-foreground">
-              {t("غادي يتمسح التسجيل والكلام اللي سجلتي", "L'enregistrement et le texte seront supprimés")}
+              {t(
+                "غادي يتمسح التسجيل والكلام اللي سجلتي",
+                "L'enregistrement et le texte seront supprimés",
+              )}
             </p>
             <div className="mt-2 flex w-full gap-3">
               <button
@@ -519,7 +548,9 @@ export function VoiceRecorderSheet({
                 <span
                   className={`size-3 animate-pulse rounded-full ${silenceSoon ? "bg-primary" : "bg-destructive"}`}
                 />
-                {silenceSoon ? t("سالينا؟ غانحبسو التسجيل…", "Terminé ? Arrêt imminent de l'enregistrement…") : t("كنسجل دابا", "Enregistrement en cours") }
+                {silenceSoon
+                  ? t("سالينا؟ غانحبسو التسجيل…", "Terminé ? Arrêt imminent de l'enregistrement…")
+                  : t("كنسجل دابا", "Enregistrement en cours")}
               </span>
               <span
                 className={`relative flex size-24 items-center justify-center rounded-full transition-all duration-300 ${
@@ -545,7 +576,11 @@ export function VoiceRecorderSheet({
                 className={`w-full transition-opacity duration-300 ${silenceSoon ? "opacity-40" : ""}`}
               />
               <p className="w-full rounded-2xl bg-secondary p-3 text-center text-sm font-bold leading-relaxed">
-                {heard || t("تكلم دابا… غانكتبو كلامك ونوريوهلك قبل الإرسال", "Parlez maintenant… votre texte sera transcrit avant l'envoi")}
+                {heard ||
+                  t(
+                    "تكلم دابا… غانكتبو كلامك ونوريوهلك قبل الإرسال",
+                    "Parlez maintenant… votre texte sera transcrit avant l'envoi",
+                  )}
               </p>
             </div>
             <div className="mt-6 flex gap-3">
@@ -588,7 +623,10 @@ export function VoiceRecorderSheet({
                   htmlFor="voice-transcript"
                   className="mb-1 block text-sm font-extrabold text-muted-foreground"
                 >
-                  {t("الكلام اللي فهمنا — تقدر تصححو قبل الإرسال", "Texte reconnu — vous pouvez le corriger avant l'envoi")}
+                  {t(
+                    "الكلام اللي فهمنا — تقدر تصححو قبل الإرسال",
+                    "Texte reconnu — vous pouvez le corriger avant l'envoi",
+                  )}
                 </label>
                 <textarea
                   id="voice-transcript"
@@ -596,7 +634,10 @@ export function VoiceRecorderSheet({
                   rows={3}
                   value={heard}
                   onChange={(e) => setHeard(e.target.value)}
-                  placeholder={t("عاود كتب الكلام هنا إلى بغيتي تصححو…", "Réécrivez le texte ici si vous souhaitez le corriger…")}
+                  placeholder={t(
+                    "عاود كتب الكلام هنا إلى بغيتي تصححو…",
+                    "Réécrivez le texte ici si vous souhaitez le corriger…",
+                  )}
                   className="w-full rounded-2xl border-2 border-border bg-secondary p-3 text-base font-bold leading-relaxed text-foreground outline-none focus:border-primary"
                 />
               </div>

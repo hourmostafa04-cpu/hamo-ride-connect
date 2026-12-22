@@ -62,7 +62,13 @@ export function TripRating({
       setDone(true);
       toast.success(fr ? "Merci, votre évaluation a été enregistrée" : "شكراً، تسجل التقييم ديالك");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : fr ? "Échec de l'envoi de l'évaluation" : "ما تسجّلش التقييم");
+      toast.error(
+        e instanceof Error
+          ? e.message
+          : fr
+            ? "Échec de l'envoi de l'évaluation"
+            : "ما تسجّلش التقييم",
+      );
     } finally {
       setBusy(false);
     }
@@ -116,7 +122,13 @@ export function TripRating({
             onClick={save}
             className="mt-3 w-full rounded-2xl bg-primary px-4 py-3 font-extrabold text-primary-foreground disabled:opacity-50"
           >
-            {busy ? (fr ? "Enregistrement…" : "كنسجلو التقييم…") : fr ? "Envoyer l'évaluation" : "أرسل التقييم"}
+            {busy
+              ? fr
+                ? "Enregistrement…"
+                : "كنسجلو التقييم…"
+              : fr
+                ? "Envoyer l'évaluation"
+                : "أرسل التقييم"}
           </button>
         </>
       )}

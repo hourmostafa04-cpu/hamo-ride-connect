@@ -41,7 +41,9 @@ export function PushPrompt() {
           <BellRing className="size-5" />
         </span>
         <div className="flex-1 text-right">
-          <p className="text-sm font-extrabold">{fr ? "Activer les notifications" : "فعّل التنبيهات"}</p>
+          <p className="text-sm font-extrabold">
+            {fr ? "Activer les notifications" : "فعّل التنبيهات"}
+          </p>
           <p className="text-[11px] font-semibold text-muted-foreground">
             {fr
               ? "Recevez les nouvelles demandes/offres même si l'app est fermée"

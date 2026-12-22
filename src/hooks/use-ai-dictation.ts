@@ -25,7 +25,7 @@ export function blobToBase64(blob: Blob): Promise<string> {
 /** Send a recorded clip to the AI transcription endpoint. Never throws. */
 export async function transcribeBlob(
   blob: Blob,
-  mode: "general" | "phone" | "city" | "cargo" = "general"
+  mode: "general" | "phone" | "city" | "cargo" = "general",
 ): Promise<{ text: string; raw: string; error?: string }> {
   try {
     const audioBase64 = await blobToBase64(blob);
@@ -46,7 +46,6 @@ export async function transcribeBlob(
   }
 }
 
-
 export type DictationState = "idle" | "listening" | "processing";
 
 export function useAiDictation(opts: {
@@ -56,12 +55,7 @@ export function useAiDictation(opts: {
   /** Silence after speech that ends the take (default 2.5s). */
   silenceMs?: number;
   /** Field mode; "phone" uses a digits-only prompt and skips all text clean-up. */
-  mode?:
-    | "general"
-    | "phone"
-    | "city"
-    | "cargo"
-    | (() => "general" | "phone" | "city" | "cargo");
+  mode?: "general" | "phone" | "city" | "cargo" | (() => "general" | "phone" | "city" | "cargo");
 }) {
   const { onText, onError, silenceMs = 2000, mode = "general" } = opts;
 
@@ -74,7 +68,6 @@ export function useAiDictation(opts: {
   const tokenRef = useRef(0);
   const cbRef = useRef({ onText, onError, mode });
   cbRef.current = { onText, onError, mode };
-
 
   const finish = useCallback(async () => {
     const handle = handleRef.current;
@@ -93,7 +86,10 @@ export function useAiDictation(opts: {
       return;
     }
     setState("processing");
-    const { text, raw, error } = await transcribeBlob(blob, typeof cbRef.current.mode === "function" ? cbRef.current.mode() : cbRef.current.mode);
+    const { text, raw, error } = await transcribeBlob(
+      blob,
+      typeof cbRef.current.mode === "function" ? cbRef.current.mode() : cbRef.current.mode,
+    );
     // Cancelled (or user typed) while transcribing: drop the late result.
     if (!sessionRef.current.isCurrent(token)) return;
     setState("idle");

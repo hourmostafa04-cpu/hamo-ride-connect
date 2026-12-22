@@ -77,7 +77,6 @@ export async function sendMessage(input: {
   notifyEvent("chat", { loadId: input.loadId });
 }
 
-
 /** Live updates for one conversation — no refresh needed. */
 export function subscribeMessages(loadId: string, onInsert: (m: ChatMessage) => void) {
   const channel = supabase

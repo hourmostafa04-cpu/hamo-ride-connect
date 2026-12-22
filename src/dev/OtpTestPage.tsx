@@ -25,7 +25,11 @@ export const otpTestHead = () => ({
 /** E.164 for Morocco: 06XXXXXXXX -> +2126XXXXXXXX */
 function toE164(raw: string): string | null {
   const d = raw.replace(/[^\d+]/g, "");
-  const local = d.startsWith("+212") ? d.slice(4) : d.startsWith("212") ? d.slice(3) : d.replace(/^0/, "");
+  const local = d.startsWith("+212")
+    ? d.slice(4)
+    : d.startsWith("212")
+      ? d.slice(3)
+      : d.replace(/^0/, "");
   return /^[5-7]\d{8}$/.test(local) ? `+212${local}` : null;
 }
 
@@ -51,7 +55,11 @@ export function OtpTestPage() {
     const e164 = toE164(phone);
     if (!e164) return;
     setBusy(true);
-    const { data, error } = await supabase.auth.verifyOtp({ phone: e164, token: code, type: "sms" });
+    const { data, error } = await supabase.auth.verifyOtp({
+      phone: e164,
+      token: code,
+      type: "sms",
+    });
     setBusy(false);
     if (error) return setLog(`ERROR (verify) ${error.status ?? ""}: ${error.message}`);
     setLog(`تم التحقق ✅ user id: ${data.user?.id ?? "-"}`);

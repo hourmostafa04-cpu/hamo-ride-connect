@@ -39,7 +39,8 @@ export const Route = createFileRoute("/account")({
       { title: "حسابي | مول طرانسبور" },
       {
         name: "description",
-        content: "شوف وبدل المعلومات ديالك فمول طرانسبور: الاسم، الدور، الشاحنة، الإشعارات والخروج.",
+        content:
+          "شوف وبدل المعلومات ديالك فمول طرانسبور: الاسم، الدور، الشاحنة، الإشعارات والخروج.",
       },
       { property: "og:title", content: "حسابي | مول طرانسبور" },
       {
@@ -79,7 +80,12 @@ function AccountPage() {
   if (!account) {
     return (
       <PhoneFrame>
-        <AppHeader title={t("حسابي", "Mon compte")} subtitle={t("ماشي مسجل دخول", "Non connecté")} showBack showProfile={false} />
+        <AppHeader
+          title={t("حسابي", "Mon compte")}
+          subtitle={t("ماشي مسجل دخول", "Non connecté")}
+          showBack
+          showProfile={false}
+        />
         <main className="flex-1 px-5 py-6">
           <button
             onClick={() => navigate({ to: "/auth" })}
@@ -121,7 +127,12 @@ function AccountPage() {
 
   return (
     <PhoneFrame>
-      <AppHeader title={t("حسابي", "Mon compte")} subtitle={t("الملف الشخصي والإعدادات", "Profil et paramètres")} showBack showProfile={false} />
+      <AppHeader
+        title={t("حسابي", "Mon compte")}
+        subtitle={t("الملف الشخصي والإعدادات", "Profil et paramètres")}
+        showBack
+        showProfile={false}
+      />
       <main className="flex-1 space-y-4 px-5 py-5">
         <section className="flex items-center gap-4 rounded-3xl border-2 border-border bg-card p-4">
           <span className="flex size-14 items-center justify-center rounded-full bg-primary-soft text-base font-extrabold text-primary">
@@ -134,8 +145,14 @@ function AccountPage() {
               <span dir="ltr">{account.phone}</span>
             </p>
             <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-extrabold text-primary">
-              {account.role === "driver" ? <Truck className="size-3.5" /> : <Package className="size-3.5" />}
-              {account.role === "driver" ? t("سائق / صاحب شاحنة", "Chauffeur") : t("صاحب بضاعة", "Expéditeur")}
+              {account.role === "driver" ? (
+                <Truck className="size-3.5" />
+              ) : (
+                <Package className="size-3.5" />
+              )}
+              {account.role === "driver"
+                ? t("سائق / صاحب شاحنة", "Chauffeur")
+                : t("صاحب بضاعة", "Expéditeur")}
             </p>
             <p className="mt-1 flex items-center gap-1.5 text-[11px] font-extrabold text-primary">
               <Star className="size-3.5 fill-primary" />

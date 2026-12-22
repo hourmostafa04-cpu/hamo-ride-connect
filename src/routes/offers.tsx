@@ -47,11 +47,14 @@ function OfferCard({
           <Truck className="size-4 text-primary" />
           {bid.driver || (fr ? "Chauffeur" : "صاحب الشاحنة")}
         </p>
-        <span className="text-sm font-extrabold text-primary">{bid.price} {fr ? "MAD" : "درهم"}</span>
+        <span className="text-sm font-extrabold text-primary">
+          {bid.price} {fr ? "MAD" : "درهم"}
+        </span>
       </div>
       <p className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
         <Star className="size-3 text-primary" />
-        {bid.rating} · {bid.truck || (fr ? "Camion" : "شاحنة")} · {fr ? `arrive dans ${bid.etaMin} min` : `يوصل ف ${bid.etaMin} دقيقة`}
+        {bid.rating} · {bid.truck || (fr ? "Camion" : "شاحنة")} ·{" "}
+        {fr ? `arrive dans ${bid.etaMin} min` : `يوصل ف ${bid.etaMin} دقيقة`}
       </p>
       <div className="mt-2 flex gap-2">
         <button
@@ -80,16 +83,8 @@ function OfferCard({
 function OffersPage() {
   const fr = useAppLanguage() === "fr";
   const navigate = useNavigate();
-  const {
-    profile,
-    request,
-    activeLoad,
-    bids,
-    acceptBid,
-    declineBid,
-    refreshBoard,
-    boardLoading,
-  } = useHamoula();
+  const { profile, request, activeLoad, bids, acceptBid, declineBid, refreshBoard, boardLoading } =
+    useHamoula();
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
@@ -146,7 +141,13 @@ function OffersPage() {
       />
 
       <div className="flex-1 space-y-4 px-5 py-5">
-        <VoiceBanner message={fr ? "Les offres réelles arrivent ici automatiquement — acceptez celle qui vous convient" : "العروض الحقيقية كتوصل هنا أوتوماتيكياً — قبل اللي عجبك"} />
+        <VoiceBanner
+          message={
+            fr
+              ? "Les offres réelles arrivent ici automatiquement — acceptez celle qui vous convient"
+              : "العروض الحقيقية كتوصل هنا أوتوماتيكياً — قبل اللي عجبك"
+          }
+        />
 
         {boardLoading && realOffers.length === 0 ? (
           <p className="rounded-2xl border-2 border-dashed border-border p-4 text-center text-sm font-bold text-muted-foreground">
@@ -159,7 +160,9 @@ function OffersPage() {
         ) : (
           <section className="space-y-2">
             <p className="text-xs font-extrabold text-muted-foreground">
-              {fr ? `${realOffers.length} offre(s) réelle(s) sur votre demande` : `${realOffers.length} عرض حقيقي على الطلب ديالك`}
+              {fr
+                ? `${realOffers.length} offre(s) réelle(s) sur votre demande`
+                : `${realOffers.length} عرض حقيقي على الطلب ديالك`}
             </p>
             {realOffers.map((b) => (
               <OfferCard key={b.id} bid={b} busy={busy} onAccept={onAccept} onDecline={onDecline} />

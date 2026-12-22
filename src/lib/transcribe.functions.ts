@@ -8,7 +8,6 @@ const schema = z.object({
   mode: z.enum(["general", "phone", "city", "cargo"]).optional(),
 });
 
-
 /** Transcribe a recorded voice note (Arabic/Darija) with OpenAI gpt-4o-transcribe. */
 export const transcribeVoiceNote = createServerFn({ method: "POST" })
   .validator((data: unknown) => schema.parse(data))
@@ -66,7 +65,6 @@ export const transcribeVoiceNote = createServerFn({ method: "POST" })
           : data.mode === "cargo"
             ? CARGO_PROMPT
             : ORDER_PROMPT;
-
 
     const form = new FormData();
     form.append("file", new Blob([bytes], { type: base }), `recording.${ext}`);

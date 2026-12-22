@@ -3,7 +3,10 @@ import { createHmac, timingSafeEqual } from "crypto";
 export const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 
 function normalizeSecret(secret: string): string {
-  return secret.replace(/^v1,?/, "").replace(/^whsec_/, "").trim();
+  return secret
+    .replace(/^v1,?/, "")
+    .replace(/^whsec_/, "")
+    .trim();
 }
 
 /**

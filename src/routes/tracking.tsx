@@ -14,7 +14,13 @@ import { useHamoula, type TripStatus, phoneKey } from "@/lib/hamoula-store";
 import { type LatLng } from "@/lib/hamoula-geo";
 import { SIMULATED_GPS_ENABLED, useLiveLocation } from "@/lib/hamoula-live-location";
 import { useAppLanguage } from "@/lib/app-language";
-import { fetchMessages, sendMessage, subscribeMessages, uploadVoice, type ChatMessage } from "@/lib/hamoula-chat";
+import {
+  fetchMessages,
+  sendMessage,
+  subscribeMessages,
+  uploadVoice,
+  type ChatMessage,
+} from "@/lib/hamoula-chat";
 import {
   fetchTripLocation,
   persistTripLocation,
@@ -98,7 +104,10 @@ function TrackingPage() {
 
   const done = current >= tripSteps.length - 1;
 
-  const pickupPoint = useMemo<LatLng>(() => request.pickupPoint, [request.pickupPoint.lat, request.pickupPoint.lng]);
+  const pickupPoint = useMemo<LatLng>(
+    () => request.pickupPoint,
+    [request.pickupPoint.lat, request.pickupPoint.lng],
+  );
   const destinationPoint = useMemo<LatLng>(
     () => request.destinationPoint,
     [request.destinationPoint.lat, request.destinationPoint.lng],
@@ -118,11 +127,13 @@ function TrackingPage() {
   const realDriverPoint = account?.role === "driver" ? myLocation : null;
   const localDriverPoint = SIMULATED_GPS_ENABLED ? simulatedDriverPoint : realDriverPoint;
   const remoteDriverPoint =
-    persistedLocation && Number.isFinite(persistedLocation.lat) && Number.isFinite(persistedLocation.lng)
+    persistedLocation &&
+    Number.isFinite(persistedLocation.lat) &&
+    Number.isFinite(persistedLocation.lng)
       ? { lat: persistedLocation.lat, lng: persistedLocation.lng }
       : null;
 
-  const driverPoint = canUpdateTrip ? localDriverPoint ?? remoteDriverPoint : remoteDriverPoint;
+  const driverPoint = canUpdateTrip ? (localDriverPoint ?? remoteDriverPoint) : remoteDriverPoint;
 
   const locationAvailable = driverPoint !== null;
   const live = tripLive && locationAvailable;
@@ -214,7 +225,17 @@ function TrackingPage() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [canUpdateTrip, tripLive, loadId, driverPoint?.lat, driverPoint?.lng, bearing, speedKmh, done, fr]);
+  }, [
+    canUpdateTrip,
+    tripLive,
+    loadId,
+    driverPoint?.lat,
+    driverPoint?.lng,
+    bearing,
+    speedKmh,
+    done,
+    fr,
+  ]);
 
   const endTrip = () => {
     if (!canUpdateTrip) return;
@@ -244,12 +265,23 @@ function TrackingPage() {
 
   return (
     <PhoneFrame>
-      <AppHeader title={fr ? "Suivi du trajet" : "تتبع الرحلة"} subtitle={tripRefLabel(request.loadId)} showBack backTo="/">
+      <AppHeader
+        title={fr ? "Suivi du trajet" : "تتبع الرحلة"}
+        subtitle={tripRefLabel(request.loadId)}
+        showBack
+        backTo="/"
+      >
         <ShareTrip compact />
       </AppHeader>
 
       <div className="flex-1 space-y-5 px-5 py-5">
-        <VoiceBanner message={fr ? "Écoute l'état du trajet et envoie un vocal rapidement" : "تقدر تسمع حالة الرحلة وتبعت رسالة صوتية للسائق بضغطة وحدة"} />
+        <VoiceBanner
+          message={
+            fr
+              ? "Écoute l'état du trajet et envoie un vocal rapidement"
+              : "تقدر تسمع حالة الرحلة وتبعت رسالة صوتية للسائق بضغطة وحدة"
+          }
+        />
         <section className="rounded-2xl border border-border bg-card p-4 shadow-soft">
           <div className="flex items-center gap-3">
             <span className="flex size-12 items-center justify-center rounded-full bg-primary-soft text-primary">
@@ -261,14 +293,23 @@ function TrackingPage() {
             </div>
           </div>
           <div className="mt-3 border-t-2 border-dashed border-border pt-3">
-            <ContactActions seed={driver?.id ?? request.loadId ?? "hamoula-trip"} name={counterpartName} />
+            <ContactActions
+              seed={driver?.id ?? request.loadId ?? "hamoula-trip"}
+              name={counterpartName}
+            />
           </div>
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-border bg-card p-2">
           <div className="flex items-center justify-between px-2 pb-2">
             <h2 className="font-bold">{fr ? "Position du camion" : "تتبع الشاحنة على الخريطة"}</h2>
-            {!done && locationAvailable && <LiveBadge label={fr ? `Reste ${remainingKm.toFixed(0)} km` : `باقي ${remainingKm.toFixed(0)} كلم`} />}
+            {!done && locationAvailable && (
+              <LiveBadge
+                label={
+                  fr ? `Reste ${remainingKm.toFixed(0)} km` : `باقي ${remainingKm.toFixed(0)} كلم`
+                }
+              />
+            )}
           </div>
           {!done && (
             <p className="px-2 pb-2 text-[11px] text-muted-foreground">
@@ -318,7 +359,9 @@ function TrackingPage() {
               <li key={s} className="flex items-center gap-3">
                 <span
                   className={`flex size-7 items-center justify-center rounded-full text-xs font-bold ${
-                    i <= current ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"
+                    i <= current
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-secondary text-muted-foreground"
                   }`}
                 >
                   {i <= current ? <Check className="size-4" /> : i + 1}
@@ -326,7 +369,9 @@ function TrackingPage() {
                 <span className="flex-1 text-sm">
                   <span className={i <= current ? "font-bold" : "text-muted-foreground"}>{s}</span>
                   {i === current && !done && (
-                    <span className="ms-2 text-[11px] font-semibold text-primary">{fr ? "En cours" : "جارية الآن"}</span>
+                    <span className="ms-2 text-[11px] font-semibold text-primary">
+                      {fr ? "En cours" : "جارية الآن"}
+                    </span>
                   )}
                 </span>
               </li>
@@ -349,7 +394,13 @@ function TrackingPage() {
                   onClick={() => setLive((l) => !l)}
                   className="rounded-xl border-2 border-border px-4 py-3 text-sm font-bold text-muted-foreground"
                 >
-                  {live ? (fr ? "Stop suivi" : "إيقاف التتبع") : fr ? "Activer suivi" : "تشغيل التتبع"}
+                  {live
+                    ? fr
+                      ? "Stop suivi"
+                      : "إيقاف التتبع"
+                    : fr
+                      ? "Activer suivi"
+                      : "تشغيل التتبع"}
                 </button>
               </div>
               <button
@@ -374,7 +425,9 @@ function TrackingPage() {
             </p>
             <p className="pt-1 text-xs text-muted-foreground">
               {fr ? "Prix convenu:" : "الثمن المتفق عليه:"}{" "}
-              <span className="font-bold text-primary">{request.price} {fr ? "MAD" : "درهم"}</span>
+              <span className="font-bold text-primary">
+                {request.price} {fr ? "MAD" : "درهم"}
+              </span>
             </p>
           </div>
         </section>
@@ -416,7 +469,9 @@ function TrackingPage() {
                 <div
                   key={m.id}
                   className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${
-                    mine ? "mr-auto bg-primary text-primary-foreground" : "ml-auto bg-secondary text-foreground"
+                    mine
+                      ? "mr-auto bg-primary text-primary-foreground"
+                      : "ml-auto bg-secondary text-foreground"
                   }`}
                 >
                   {m.voice ? (
@@ -443,7 +498,12 @@ function TrackingPage() {
               placeholder={fr ? "Écrire un message..." : "كتب رسالة..."}
               className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
-            <button onClick={() => void send()} disabled={sending} aria-label={fr ? "Envoyer" : "إرسال"} className="text-primary disabled:opacity-50">
+            <button
+              onClick={() => void send()}
+              disabled={sending}
+              aria-label={fr ? "Envoyer" : "إرسال"}
+              className="text-primary disabled:opacity-50"
+            >
               <Send className="size-5" />
             </button>
           </div>
@@ -461,7 +521,11 @@ function TrackingPage() {
             onClose={() => setRecording(false)}
             title={fr ? "Message vocal" : "رسالة صوتية للسائق"}
             hint={fr ? "Parle maintenant, on l'envoie après" : "هضر دابا، ونبعتوها منين تسالي"}
-            transcript={fr ? "Le chargement est prêt devant la porte." : "السلام، البضاعة واجدة قدام الباب، الله يعاونك."}
+            transcript={
+              fr
+                ? "Le chargement est prêt devant la porte."
+                : "السلام، البضاعة واجدة قدام الباب، الله يعاونك."
+            }
             onSend={(note) => {
               setRecording(false);
               void (async () => {
@@ -491,7 +555,10 @@ function TrackingPage() {
           />
         </section>
 
-        <Link to={homePath} className="block py-2 text-center text-sm font-semibold text-muted-foreground">
+        <Link
+          to={homePath}
+          className="block py-2 text-center text-sm font-semibold text-muted-foreground"
+        >
           {fr ? "Terminer et revenir à l'accueil" : "إنهاء والرجوع للرئيسية"}
         </Link>
       </div>

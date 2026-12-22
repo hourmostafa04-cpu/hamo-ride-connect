@@ -27,7 +27,7 @@ describe("digitizeSpokenNumbers", () => {
 
   it("preserves units, cities and transport context", () => {
     expect(digitizeSpokenNumbers("بغيت نهز ثلاثة طن من كازا لمراكش")).toBe(
-      "بغيت نهز 3 طن من كازا لمراكش"
+      "بغيت نهز 3 طن من كازا لمراكش",
     );
     expect(digitizeSpokenNumbers("السعر الفين وخمسمية درهم")).toBe("السعر 2500 درهم");
     expect(digitizeSpokenNumbers("التحميل في الدار البيضاء")).toBe("التحميل في الدار البيضاء");

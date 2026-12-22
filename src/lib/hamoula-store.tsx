@@ -29,7 +29,6 @@ import {
 import { fetchAccount, migrateLocalAccounts, saveAccount } from "./hamoula-accounts";
 import { notifyEvent } from "./push-client";
 
-
 export type RoleId = "shipper" | "driver";
 
 export type Profile = {
@@ -67,13 +66,7 @@ export const profiles: Profile[] = [
 ];
 
 export type TripStatus =
-  | "draft"
-  | "searching"
-  | "matched"
-  | "enroute"
-  | "loaded"
-  | "delivered"
-  | "cancelled";
+  "draft" | "searching" | "matched" | "enroute" | "loaded" | "delivered" | "cancelled";
 
 export type TripRequest = {
   pickup: string;
@@ -135,7 +128,6 @@ export type Bid = {
   status: "pending" | "accepted" | "declined";
   createdAt: number;
 };
-
 
 const defaultRequest: TripRequest = {
   pickup: "",
@@ -260,7 +252,6 @@ type Ctx = {
   boardLoading: boolean;
   /** Human message when the last board fetch failed (null when fine). */
   boardError: string | null;
-
 };
 
 export type GeoStatus = "idle" | "locating" | "granted" | "denied" | "unsupported";
@@ -291,7 +282,6 @@ const ACCOUNTS_KEY = "hamoula-accounts";
 const ACCOUNTS_MIGRATED_KEY = "hamoula-accounts-migrated";
 /** كيتحط غير منين المستخدم يضغط «خروج من الحساب» — باش نفرقو على انقطاع الشبكة. */
 const SIGNED_OUT_KEY = "hamoula-signed-out";
-
 
 const GEO_KEY = "hamoula-location";
 
@@ -489,8 +479,6 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem(ACCOUNT_KEY);
     });
 
-
-
     // Keep the other role's tab in sync — same board, two users.
     const onStorage = (e: StorageEvent) => {
       if (e.key === BOARD_KEY && e.newValue) {
@@ -532,25 +520,28 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /** Shared database lookup, with the on-device registry as offline fallback. */
-  const findAccount = useCallback(async (phone: string): Promise<Account | null> => {
-    const key = phoneKey(phone);
-    if (!key) return null;
-    const remote = await fetchAccount(key);
-    if (remote) {
-      saveToRegistry(remote);
-      return remote;
-    }
-    if (typeof localStorage === "undefined") return null;
-    try {
-      const all = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) ?? "[]") as Account[];
-      const local = all.find((a) => phoneKey(a.phone) === key) ?? null;
-      // Heal the shared database with an account that only existed locally.
-      if (local) void saveAccount(local);
-      return local;
-    } catch {
-      return null;
-    }
-  }, [saveToRegistry]);
+  const findAccount = useCallback(
+    async (phone: string): Promise<Account | null> => {
+      const key = phoneKey(phone);
+      if (!key) return null;
+      const remote = await fetchAccount(key);
+      if (remote) {
+        saveToRegistry(remote);
+        return remote;
+      }
+      if (typeof localStorage === "undefined") return null;
+      try {
+        const all = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) ?? "[]") as Account[];
+        const local = all.find((a) => phoneKey(a.phone) === key) ?? null;
+        // Heal the shared database with an account that only existed locally.
+        if (local) void saveAccount(local);
+        return local;
+      } catch {
+        return null;
+      }
+    },
+    [saveToRegistry],
+  );
 
   const signIn = useCallback(
     (next: Account) => {
@@ -586,9 +577,7 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(ACCOUNT_KEY);
     // End the verified phone session too — the account row stays in the database.
     void supabase.auth.signOut();
-
   }, []);
-
 
   const updateRequest = useCallback((patch: Partial<TripRequest>) => {
     setBoard((b) => ({ ...b, request: { ...b.request, ...patch, updatedAt: Date.now() } }));
@@ -615,11 +604,14 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
       const remote = await fetchBoard();
       setBoard((b) => {
         // الطرف الآخر بدّل حالة الرحلة؟ نزامنو الرحلة المفتوحة مع القاعدة.
-        const live = b.request.loadId ? remote.loads.find((l) => l.id === b.request.loadId) : undefined;
+        const live = b.request.loadId
+          ? remote.loads.find((l) => l.id === b.request.loadId)
+          : undefined;
         const remoteStatus = live?.tripStatus as TripStatus | undefined;
         const syncRequest =
           live && remoteStatus && b.request.status !== "draft" && remoteStatus !== b.request.status;
-        if (live && remoteStatus) serverStatusRef.current = { loadId: live.id, status: remoteStatus };
+        if (live && remoteStatus)
+          serverStatusRef.current = { loadId: live.id, status: remoteStatus };
         return {
           ...b,
           loads: remote.loads,
@@ -665,7 +657,6 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
       void supabase.removeChannel(channel);
     };
   }, [ready, sessionState, refreshFromDb]);
-
 
   // ---- Unfinished request draft (survives closing the app) -----------------
   const [pendingDraft, setPendingDraft] = useState<Partial<TripRequest> | null>(null);
@@ -722,7 +713,8 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready || !currentLoadId || tripStatus === "draft") return;
     const fromServer = serverStatusRef.current;
-    if (fromServer && fromServer.loadId === currentLoadId && fromServer.status === tripStatus) return;
+    if (fromServer && fromServer.loadId === currentLoadId && fromServer.status === tripStatus)
+      return;
     // الحالة المحفوظة فالجهاز هي نفسها اللي فالقاعدة؟ ما كاين ما يتكتب.
     if (loadsRef.current.find((l) => l.id === currentLoadId)?.tripStatus === tripStatus) return;
     let cancelled = false;
@@ -857,7 +849,12 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
       return {
         loads: b.loads.map((l) =>
           l.id === bid.loadId
-            ? { ...l, status: "assigned" as const, tripStatus: "matched" as const, acceptedOffer: offer }
+            ? {
+                ...l,
+                status: "assigned" as const,
+                tripStatus: "matched" as const,
+                acceptedOffer: offer,
+              }
             : l,
         ),
         bids: b.bids.map((x) =>
@@ -953,9 +950,7 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
       loads: b.loads.filter((l) => l.id !== loadId),
       bids: b.bids.filter((x) => x.loadId !== loadId),
       request:
-        b.request.loadId === loadId
-          ? { ...defaultRequest, updatedAt: Date.now() }
-          : b.request,
+        b.request.loadId === loadId ? { ...defaultRequest, updatedAt: Date.now() } : b.request,
     }));
   }, []);
 
@@ -966,12 +961,17 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
       ...b,
       bids: b.bids.map((x) =>
         x.id === bidId
-          ? { ...x, price, kind: "counter" as const, status: "pending" as const, createdAt: Date.now() }
+          ? {
+              ...x,
+              price,
+              kind: "counter" as const,
+              status: "pending" as const,
+              createdAt: Date.now(),
+            }
           : x,
       ),
     }));
   }, []);
-
 
   const replyToBid = useCallback((bidId: string, note: VoiceNote) => {
     setBoard((b) => ({
@@ -999,16 +999,21 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
 
   /** "عروضي" — every offer this driver sent. */
   const myBids = useMemo(
-    () => board.bids.filter((x) => x.driverId === driverKey).sort((a, b) => b.createdAt - a.createdAt),
+    () =>
+      board.bids.filter((x) => x.driverId === driverKey).sort((a, b) => b.createdAt - a.createdAt),
     [board.bids, driverKey],
   );
 
   /** "رحلاتي" — transports won by this driver (active + history). */
   const myTrips = useMemo(() => {
     const wonLoadIds = new Set(
-      board.bids.filter((x) => x.driverId === driverKey && x.status === "accepted").map((x) => x.loadId),
+      board.bids
+        .filter((x) => x.driverId === driverKey && x.status === "accepted")
+        .map((x) => x.loadId),
     );
-    return board.loads.filter((l) => wonLoadIds.has(l.id)).sort((a, b) => b.createdAt - a.createdAt);
+    return board.loads
+      .filter((l) => wonLoadIds.has(l.id))
+      .sort((a, b) => b.createdAt - a.createdAt);
   }, [board.loads, board.bids, driverKey]);
 
   // Drivers get their position automatically once signed in.
@@ -1104,7 +1109,6 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-
   return <HamoulaContext.Provider value={value}>{children}</HamoulaContext.Provider>;
 }
 
@@ -1123,4 +1127,3 @@ export const statusLabels: Record<TripStatus, string> = {
   delivered: "تم التسليم",
   cancelled: "ملغى",
 };
-

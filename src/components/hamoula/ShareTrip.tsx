@@ -9,12 +9,9 @@ import { tripRefOf } from "@/lib/trip-ref";
 import { useAppLanguage } from "@/lib/app-language";
 
 /** Builds the public tracking link for the active trip. */
-export function tripShareUrl(params: {
-  pickup: string;
-  destination: string;
-  ref: string;
-}) {
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://tamra-way-app.lovable.app";
+export function tripShareUrl(params: { pickup: string; destination: string; ref: string }) {
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "https://tamra-way-app.lovable.app";
   const q = new URLSearchParams({
     trip: params.ref,
     from: params.pickup,
@@ -27,13 +24,7 @@ export function tripShareUrl(params: {
  * Share button: sends the live trip / route link to the shipper (or driver)
  * through the native share sheet, WhatsApp, or the clipboard.
  */
-export function ShareTrip({
-  tripRef,
-  compact = false,
-}: {
-  tripRef?: string;
-  compact?: boolean;
-}) {
+export function ShareTrip({ tripRef, compact = false }: { tripRef?: string; compact?: boolean }) {
   const { request } = useHamoula();
   const fr = useAppLanguage() === "fr";
   const ref = tripRef || tripRefOf(request.loadId) || "TRIP";
@@ -98,7 +89,9 @@ export function ShareTrip({
 
   return (
     <div className="space-y-2 rounded-3xl border-2 border-border bg-card p-4">
-      <p className="text-sm font-extrabold">{fr ? "Partager le suivi du trajet" : "شارك مسار الرحلة"}</p>
+      <p className="text-sm font-extrabold">
+        {fr ? "Partager le suivi du trajet" : "شارك مسار الرحلة"}
+      </p>
       <p className="text-[11px] font-semibold text-muted-foreground">
         {fr
           ? "Envoyez le lien au client pour suivre le camion en direct."
@@ -130,7 +123,10 @@ export function ShareTrip({
           {copied ? (fr ? "Copié" : "تنسخ") : fr ? "Copier" : "نسخ"}
         </button>
       </div>
-      <p className="truncate rounded-xl bg-secondary px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground" dir="ltr">
+      <p
+        className="truncate rounded-xl bg-secondary px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground"
+        dir="ltr"
+      >
         {url}
       </p>
       <TripQr url={url} tripRef={ref} />

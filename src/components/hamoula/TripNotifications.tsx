@@ -90,7 +90,13 @@ export function TripNotifications() {
           }),
     };
     if (status === "delivered") toast.success(statusLabel(status, fr), opts);
-    else toast(fr ? `Mise à jour en direct : ${statusLabel(status, fr)}` : `تحديث مباشر: ${statusLabel(status, fr)}`, opts);
+    else
+      toast(
+        fr
+          ? `Mise à jour en direct : ${statusLabel(status, fr)}`
+          : `تحديث مباشر: ${statusLabel(status, fr)}`,
+        opts,
+      );
     buzz(60);
   }, [request.status, ready, navigate, path, prefs.delivered, prefs.tripStatus, fr]);
 

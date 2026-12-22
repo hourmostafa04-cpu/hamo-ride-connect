@@ -26,10 +26,16 @@ export const saveTripLocation = createServerFn({ method: "POST" })
     if (!d?.loadId) throw new Error("loadId مطلوب");
     ensureCoord(d.lat, -90, 90, "lat");
     ensureCoord(d.lng, -180, 180, "lng");
-    if (d.bearing !== undefined && (!Number.isFinite(d.bearing) || d.bearing < 0 || d.bearing > 360)) {
+    if (
+      d.bearing !== undefined &&
+      (!Number.isFinite(d.bearing) || d.bearing < 0 || d.bearing > 360)
+    ) {
       throw new Error("bearing غير صالح");
     }
-    if (d.speedKmh !== undefined && (!Number.isFinite(d.speedKmh) || d.speedKmh < 0 || d.speedKmh > 250)) {
+    if (
+      d.speedKmh !== undefined &&
+      (!Number.isFinite(d.speedKmh) || d.speedKmh < 0 || d.speedKmh > 250)
+    ) {
       throw new Error("speedKmh غير صالح");
     }
     const source = d.source === "simulated" ? "simulated" : "gps";

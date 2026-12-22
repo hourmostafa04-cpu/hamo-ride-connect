@@ -50,7 +50,12 @@ async function sendViaBird(phone: string, otp: string) {
     });
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (res.ok) return { ok: true as const, id: data["id"], status: data["status"] };
-    return { ok: false as const, reason: "bird_error", http: res.status, error: data["error"] ?? data["errors"] };
+    return {
+      ok: false as const,
+      reason: "bird_error",
+      http: res.status,
+      error: data["error"] ?? data["errors"],
+    };
   } catch (error) {
     return { ok: false as const, reason: "bird_exception", error: (error as Error).message };
   }
@@ -74,7 +79,9 @@ async function sendViaVonage(phone: string, otp: string) {
       }),
       signal: AbortSignal.timeout(VONAGE_TIMEOUT_MS),
     });
-    const data = (await res.json().catch(() => ({}))) as { messages?: Array<Record<string, unknown>> };
+    const data = (await res.json().catch(() => ({}))) as {
+      messages?: Array<Record<string, unknown>>;
+    };
     const first = data.messages?.[0];
     const ok = String(first?.["status"] ?? "") === "0";
     return ok
@@ -92,37 +99,49 @@ export const Route = createFileRoute("/api/public/auth-send-sms")({
         const rawBody = await request.text();
 
         if (!verifySignature(rawBody, request.headers)) {
-          return new Response(JSON.stringify({ error: { http_code: 401, message: "invalid signature" } }), {
-            status: 401,
-            headers: { "Content-Type": "application/json" },
-          });
+          return new Response(
+            JSON.stringify({ error: { http_code: 401, message: "invalid signature" } }),
+            {
+              status: 401,
+              headers: { "Content-Type": "application/json" },
+            },
+          );
         }
 
         let payload: HookPayload = {};
         try {
           payload = JSON.parse(rawBody) as HookPayload;
         } catch {
-          return new Response(JSON.stringify({ error: { http_code: 400, message: "invalid body" } }), {
-            status: 400,
-            headers: { "Content-Type": "application/json" },
-          });
+          return new Response(
+            JSON.stringify({ error: { http_code: 400, message: "invalid body" } }),
+            {
+              status: 400,
+              headers: { "Content-Type": "application/json" },
+            },
+          );
         }
 
         const phoneRaw = payload.user?.phone ?? "";
         const otp = String(payload.sms?.otp ?? "").trim();
         if (!phoneRaw || !otp) {
-          return new Response(JSON.stringify({ error: { http_code: 400, message: "missing phone or otp" } }), {
-            status: 400,
-            headers: { "Content-Type": "application/json" },
-          });
+          return new Response(
+            JSON.stringify({ error: { http_code: 400, message: "missing phone or otp" } }),
+            {
+              status: 400,
+              headers: { "Content-Type": "application/json" },
+            },
+          );
         }
 
         const phone = normalizeMoroccoE164(phoneRaw);
         if (!phone) {
-          return new Response(JSON.stringify({ error: { http_code: 400, message: "invalid moroccan phone format" } }), {
-            status: 400,
-            headers: { "Content-Type": "application/json" },
-          });
+          return new Response(
+            JSON.stringify({ error: { http_code: 400, message: "invalid moroccan phone format" } }),
+            {
+              status: 400,
+              headers: { "Content-Type": "application/json" },
+            },
+          );
         }
 
         const bird = await sendViaBird(phone, otp);

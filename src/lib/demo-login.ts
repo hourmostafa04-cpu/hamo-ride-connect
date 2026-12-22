@@ -28,9 +28,7 @@ export function demoAccount(role: RoleId): Account {
     name: "حساب تجريبي",
     phone: role === "driver" ? DEMO_DRIVER_PHONE : DEMO_PHONE,
     role,
-    ...(role === "driver"
-      ? { truckTons: "3.5", truckType: "شاحنة مغلقة", available: true }
-      : {}),
+    ...(role === "driver" ? { truckTons: "3.5", truckType: "شاحنة مغلقة", available: true } : {}),
   };
 }
 

@@ -1,5 +1,5 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { playSfx } from "@/lib/sfx";
 import {
@@ -72,7 +72,6 @@ export function DriverDashboard() {
     account,
     updateAccount,
   } = useHamoula();
-  const navigate = useNavigate();
   const [filter, setFilter] = useState<string>("all");
   const [refreshing, setRefreshing] = useState(false);
   const [available, setAvailable] = useState(true);
@@ -462,8 +461,8 @@ export function DriverDashboard() {
               km={km}
               fits={fits}
               myBid={myBidFor(l.id)}
-              onBid={(price, kind, voiceNote) => {
-                addBid({ loadId: l.id, price, kind, voiceNote });
+              onBid={async (price, kind, voiceNote) => {
+                await addBid({ loadId: l.id, price, kind, voiceNote });
                 updateRequest({
                   pickup: l.pickup,
                   destination: l.destination,
@@ -519,18 +518,18 @@ function LoadCard({
   onBid: (
     price: number,
     kind: "accepted-price" | "counter",
-    voiceNote: { duration: number; transcript: string } | null,
-  ) => void;
+    voiceNote: { duration: number; transcript: string; audioUrl?: string } | null,
+  ) => Promise<void>;
 }) {
   const fr = useAppLanguage() === "fr";
   const t = (ar: string, french: string) => (fr ? french : ar);
-  const navigate = useNavigate();
   const [counter, setCounter] = useState(String(load.price + 100));
   const [sheet, setSheet] = useState(false);
   const [recording, setRecording] = useState(false);
   const [listening, setListening] = useState(false);
   /** منع الضغط المتكرر: عرض واحد فقط لكل ضغطة. */
   const [sending, setSending] = useState(false);
+  const sendLock = useRef(false);
   const truck = findTruck(load.truck);
   const truckLabel = truck.label;
   const tripKm = roadDistanceKm(load.pickupPoint, load.destinationPoint);
@@ -538,16 +537,46 @@ function LoadCard({
 
   useEffect(() => () => stopSpeaking(), []);
 
-  const sendCounter = (extra: number) => {
-    if (sending) return;
-    const price = load.price + extra;
+  const submitBid = async (
+    price: number,
+    kind: "accepted-price" | "counter",
+    voiceNote: { duration: number; transcript: string; audioUrl?: string } | null = null,
+  ) => {
+    if (sendLock.current) return false;
+    if (!Number.isFinite(price) || price <= 0) {
+      toast.error(t("الثمن غير صالح", "Prix invalide"));
+      return false;
+    }
+    sendLock.current = true;
     setSending(true);
-    onBid(price, "counter", null);
-    playSfx("send");
-    toast.success(t("تبعت العرض المضاد", "Contre-offre envoyée"), {
-      description: fr ? `${price} MAD` : `${price} درهم`,
-    });
+    try {
+      await onBid(price, kind, voiceNote);
+      playSfx("send");
+      toast.success(
+        voiceNote
+          ? t("تبعتات الرسالة الصوتية مع العرض", "Message vocal envoyé avec l’offre")
+          : t("تبعت العرض ديالك", "Offre envoyée"),
+        {
+          description: fr
+            ? `${price} MAD · en attente de la réponse de l’expéditeur`
+            : `${price} درهم · كنتسناو جواب مول السلعة`,
+        },
+      );
+      return true;
+    } catch {
+      playSfx("error");
+      toast.error(t("ما تسجلش العرض", "L’offre n’a pas été enregistrée"), {
+        description: t("عاود المحاولة من فضلك.", "Veuillez réessayer."),
+      });
+      return false;
+    } finally {
+      sendLock.current = false;
+      setSending(false);
+    }
   };
+  // Never show success or open a trip until the server confirms the bid;
+  // BidNotifications handles the transition once the shipper accepts it.
+  const sendCounter = (extra: number) => void submitBid(load.price + extra, "counter");
 
   return (
     <article className="space-y-4 rounded-3xl border-2 border-primary bg-card p-4 shadow-soft">
@@ -640,18 +669,7 @@ function LoadCard({
           <Button
             disabled={sending}
             aria-busy={sending}
-            onClick={() => {
-              if (sending) return;
-              setSending(true);
-              onBid(load.price, "accepted-price", null);
-              playSfx("success");
-              toast.success(t("قبلتي الثمن المقترح", "Prix proposé accepté"), {
-                description: fr
-                  ? `${load.price} MAD · redirection vers le suivi`
-                  : `${load.price} درهم · كنوجهوك لشاشة تتبع الرحلة`,
-              });
-              setTimeout(() => navigate({ to: "/tracking" }), 700);
-            }}
+            onClick={() => void submitBid(load.price, "accepted-price")}
             className="min-h-16 w-full rounded-2xl text-lg font-extrabold [&_svg]:size-7"
           >
             <Check className="size-7" />
@@ -677,6 +695,7 @@ function LoadCard({
           </div>
 
           <button
+            disabled={sending}
             onClick={() => {
               setCounter(String(load.price + 100));
               setSheet(true);
@@ -688,6 +707,7 @@ function LoadCard({
           </button>
 
           <button
+            disabled={sending}
             onClick={() => setRecording(true)}
             className="flex w-full items-center justify-center gap-3 rounded-2xl bg-accent py-4 text-lg font-extrabold text-accent-foreground active:opacity-90"
           >
@@ -740,16 +760,8 @@ function LoadCard({
                 <button
                   disabled={sending}
                   aria-busy={sending}
-                  onClick={() => {
-                    if (sending) return;
-                    setSending(true);
-                    const price = Number(counter) || load.price;
-                    onBid(price, "counter", null);
-                    setSheet(false);
-                    playSfx("send");
-                    toast.success(t("تبعت العرض المضاد", "Contre-offre envoyée"), {
-                      description: fr ? `${price} MAD` : `${price} درهم`,
-                    });
+                  onClick={async () => {
+                    if (await submitBid(Number(counter), "counter")) setSheet(false);
                   }}
                   className="w-full rounded-2xl bg-primary py-4 text-lg font-extrabold text-primary-foreground disabled:opacity-60"
                 >
@@ -767,14 +779,10 @@ function LoadCard({
             title={t("رسالة صوتية لمول السلعة", "Message vocal à l’expéditeur")}
             hint={t("قول الثمن ديالك ووقت الوصول", "Indiquez votre prix et votre heure d’arrivée")}
             transcript={driverVoiceReplies[1]!}
-            onSend={(note) => {
-              if (sending) return;
-              setSending(true);
-              setRecording(false);
-              onBid(Number(counter) || load.price, "counter", note);
-              toast.success(
-                t("تبعتات الرسالة الصوتية مع العرض", "Message vocal envoyé avec l’offre"),
-              );
+            onSend={async (note) => {
+              if (await submitBid(Number(counter) || load.price, "counter", note)) {
+                setRecording(false);
+              }
             }}
           />
         </>

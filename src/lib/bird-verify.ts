@@ -40,9 +40,7 @@ export type OtpApiError = {
   message: string;
 };
 
-export type OtpApiResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: OtpApiError };
+export type OtpApiResult<T> = { ok: true; data: T } | { ok: false; error: OtpApiError };
 
 export type BirdVerifyRequestResult = {
   id: string;
@@ -165,12 +163,19 @@ export function matchingPhoneCandidates(verifiedPhoneE164: string): string[] {
   return [...candidates];
 }
 
-export function resolveAppUserAuthoritativeUserId(rows: AppUserIdentityRow[], verifiedPhoneE164: string): {
+export function resolveAppUserAuthoritativeUserId(
+  rows: AppUserIdentityRow[],
+  verifiedPhoneE164: string,
+): {
   matchingRows: AppUserIdentityRow[];
   authoritativeUserId: string | null;
 } {
-  const matchingRows = rows.filter((row) => normalizeOtpPhone(row.phone ?? "") === verifiedPhoneE164);
-  const uniqueUserIds = [...new Set(matchingRows.map((row) => row.user_id).filter((v): v is string => Boolean(v)))];
+  const matchingRows = rows.filter(
+    (row) => normalizeOtpPhone(row.phone ?? "") === verifiedPhoneE164,
+  );
+  const uniqueUserIds = [
+    ...new Set(matchingRows.map((row) => row.user_id).filter((v): v is string => Boolean(v))),
+  ];
 
   if (uniqueUserIds.length > 1) {
     throw new Error("IDENTITY_MISMATCH_CONFLICTING_APP_USERS");
@@ -206,7 +211,10 @@ export function mapBirdFailureToOtpError(input: {
       return { code: "OTP_EXPIRED", message: "انتهت صلاحية الرمز. عاود طلب رمز جديد." };
     }
     if (reason === "attempts_exhausted") {
-      return { code: "OTP_MAX_ATTEMPTS", message: "وصلتي للحد الأقصى ديال المحاولات. طلب رمز جديد." };
+      return {
+        code: "OTP_MAX_ATTEMPTS",
+        message: "وصلتي للحد الأقصى ديال المحاولات. طلب رمز جديد.",
+      };
     }
     if (status === 404) {
       return { code: "OTP_EXPIRED", message: "ما لقيناش تحقق نشيط لهاد الرقم. طلب رمز جديد." };
@@ -227,7 +235,7 @@ export function mapBirdFailureToOtpError(input: {
     if (status === 422) {
       return {
         code: "OTP_SEND_FAILED",
-        message: "تعذر تحويل الإرسال للقناة التالية." ,
+        message: "تعذر تحويل الإرسال للقناة التالية.",
       };
     }
     return { code: "OTP_SEND_FAILED", message: "تعذر إعادة إرسال الرمز." };
@@ -241,20 +249,48 @@ export function mapBirdFailureToOtpError(input: {
 }
 
 const SAFE_BIRD_CODES = new Set([
-  "incorrect_code", "expired", "attempts_exhausted", "NoNextChannel", "rate_limited",
-  "unauthorized", "forbidden", "not_found", "invalid_request", "validation_error",
-  "InvalidPhoneNumber", "ChannelNotAvailable", "QuotaExceeded", "Unauthorized", "Forbidden", "NotFound",
+  "incorrect_code",
+  "expired",
+  "attempts_exhausted",
+  "NoNextChannel",
+  "rate_limited",
+  "unauthorized",
+  "forbidden",
+  "not_found",
+  "invalid_request",
+  "validation_error",
+  "InvalidPhoneNumber",
+  "ChannelNotAvailable",
+  "QuotaExceeded",
+  "Unauthorized",
+  "Forbidden",
+  "NotFound",
 ]);
 
 /** Privacy-safe diagnostic: only HTTP status + allowlisted provider code. Never phone/OTP/key/body. */
-export function safeBirdDiagnostic(phase: string, status: number | null, payload?: unknown, category?: string) {
+export function safeBirdDiagnostic(
+  phase: string,
+  status: number | null,
+  payload?: unknown,
+  category?: string,
+) {
   let providerCode = "unlisted";
   const body = payload && typeof payload === "object" ? (payload as JsonRecord) : {};
-  const err = body["error"] && typeof body["error"] === "object" ? (body["error"] as JsonRecord) : {};
+  const err =
+    body["error"] && typeof body["error"] === "object" ? (body["error"] as JsonRecord) : {};
   for (const c of [body["reason"], body["code"], err["code"]]) {
-    if (typeof c === "string" && SAFE_BIRD_CODES.has(c)) { providerCode = c; break; }
+    if (typeof c === "string" && SAFE_BIRD_CODES.has(c)) {
+      providerCode = c;
+      break;
+    }
   }
-  const entry = { event: "bird_verify_failure", phase, http_status: status, provider_code: status === null ? null : providerCode, category: category ?? (status === null ? "network_error" : "http_error") };
+  const entry = {
+    event: "bird_verify_failure",
+    phase,
+    http_status: status,
+    provider_code: status === null ? null : providerCode,
+    category: category ?? (status === null ? "network_error" : "http_error"),
+  };
   console.error(`[bird-verify] ${JSON.stringify(entry)}`);
   return entry;
 }
@@ -327,7 +363,10 @@ export async function requestBirdOtp(args: {
           status: String(result.payload["status"] ?? "pending"),
           channels: parseChannels(result.payload),
           lastChannel: parseLastChannel(result.payload),
-          expiresAt: typeof result.payload["expires_at"] === "string" ? (result.payload["expires_at"] as string) : null,
+          expiresAt:
+            typeof result.payload["expires_at"] === "string"
+              ? (result.payload["expires_at"] as string)
+              : null,
         },
       };
     }
@@ -335,11 +374,20 @@ export async function requestBirdOtp(args: {
     safeBirdDiagnostic("request", result.status, result.payload);
     return {
       ok: false,
-      error: mapBirdFailureToOtpError({ status: result.status, payload: result.payload, phase: "request" }),
+      error: mapBirdFailureToOtpError({
+        status: result.status,
+        payload: result.payload,
+        phase: "request",
+      }),
     };
   } catch (e) {
     const name = e instanceof Error ? e.name : "";
-    safeBirdDiagnostic("request", null, undefined, name === "TimeoutError" || name === "AbortError" ? "timeout" : "network_error");
+    safeBirdDiagnostic(
+      "request",
+      null,
+      undefined,
+      name === "TimeoutError" || name === "AbortError" ? "timeout" : "network_error",
+    );
     return {
       ok: false,
       error: { code: "OTP_SEND_FAILED", message: "تعذر إرسال رمز التحقق." },
@@ -375,7 +423,11 @@ export async function checkBirdOtp(args: {
 
     return {
       ok: false,
-      error: mapBirdFailureToOtpError({ status: result.status, payload: result.payload, phase: "check" }),
+      error: mapBirdFailureToOtpError({
+        status: result.status,
+        payload: result.payload,
+        phase: "check",
+      }),
     };
   } catch {
     return {
@@ -411,14 +463,21 @@ export async function nextBirdVerificationChannel(args: {
           status: String(result.payload["status"] ?? "pending"),
           channels: parseChannels(result.payload),
           lastChannel: parseLastChannel(result.payload),
-          expiresAt: typeof result.payload["expires_at"] === "string" ? (result.payload["expires_at"] as string) : null,
+          expiresAt:
+            typeof result.payload["expires_at"] === "string"
+              ? (result.payload["expires_at"] as string)
+              : null,
         },
       };
     }
 
     return {
       ok: false,
-      error: mapBirdFailureToOtpError({ status: result.status, payload: result.payload, phase: "next_channel" }),
+      error: mapBirdFailureToOtpError({
+        status: result.status,
+        payload: result.payload,
+        phase: "next_channel",
+      }),
     };
   } catch {
     return {
@@ -488,7 +547,15 @@ export async function createSupabaseSessionForVerifiedPhone(args: {
     error: unknown;
   }>;
 }) {
-  const { phone, supabaseUrl, supabasePublishableKey, authBridgeSecret, findOrCreateUser, initializeBridgeIfNeeded, signInWithPassword } = args;
+  const {
+    phone,
+    supabaseUrl,
+    supabasePublishableKey,
+    authBridgeSecret,
+    findOrCreateUser,
+    initializeBridgeIfNeeded,
+    signInWithPassword,
+  } = args;
 
   const user = await findOrCreateUser(phone);
   const normalizedUserPhone = user.phone ?? phone;
@@ -508,9 +575,13 @@ export async function createSupabaseSessionForVerifiedPhone(args: {
   }
 
   const signIn = signInWithPassword
-    ? async () => signInWithPassword({ phone: normalizedUserPhone, password: derivedBridgePassword })
+    ? async () =>
+        signInWithPassword({ phone: normalizedUserPhone, password: derivedBridgePassword })
     : async () => {
-        const supabasePublic = createServerPublicSupabaseClient(supabaseUrl, supabasePublishableKey);
+        const supabasePublic = createServerPublicSupabaseClient(
+          supabaseUrl,
+          supabasePublishableKey,
+        );
         const { data, error } = await supabasePublic.auth.signInWithPassword({
           phone: normalizedUserPhone,
           password: derivedBridgePassword,

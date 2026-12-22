@@ -19,12 +19,8 @@ const tree = import.meta.env.DEV
       createRoute({
         getParentRoute: () => routeTree,
         path: "/otp-test",
-        head: async () =>
-          (await import("./dev/OtpTestPage")).otpTestHead(),
-        component: lazyRouteComponent(
-          () => import("./dev/OtpTestPage"),
-          "OtpTestPage",
-        ),
+        head: async () => (await import("./dev/OtpTestPage")).otpTestHead(),
+        component: lazyRouteComponent(() => import("./dev/OtpTestPage"), "OtpTestPage"),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       }) as any,
     ])

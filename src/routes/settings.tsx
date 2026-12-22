@@ -1,11 +1,26 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { BellRing, Languages, Mic, RotateCcw, Truck, Volume2, Vibrate, PackageCheck } from "lucide-react";
+import {
+  BellRing,
+  Languages,
+  Mic,
+  RotateCcw,
+  Truck,
+  Volume2,
+  Vibrate,
+  PackageCheck,
+} from "lucide-react";
 import { toast } from "sonner";
 import { PhoneFrame, AppHeader } from "@/components/hamoula/PhoneFrame";
 import { playSfx } from "@/lib/sfx";
 import { buzz, resetPrefs, setPref, useNotifPrefs, type NotifPrefs } from "@/lib/notif-prefs";
-import { applyLanguage, dirOf, readLanguage, writeLanguage, type AppLanguage } from "@/lib/app-language";
+import {
+  applyLanguage,
+  dirOf,
+  readLanguage,
+  writeLanguage,
+  type AppLanguage,
+} from "@/lib/app-language";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -117,7 +132,9 @@ function Toggle({ row, value, fr }: { row: Row; value: boolean; fr: boolean }) {
       </span>
       <span className="flex-1">
         <span className="block text-sm font-extrabold">{fr ? row.labelFr : row.labelAr}</span>
-        <span className="block text-[11px] font-semibold text-muted-foreground">{fr ? row.hintFr : row.hintAr}</span>
+        <span className="block text-[11px] font-semibold text-muted-foreground">
+          {fr ? row.hintFr : row.hintAr}
+        </span>
       </span>
       <span
         className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
@@ -173,7 +190,10 @@ function SettingsPage() {
             <span className="flex-1 text-sm font-extrabold">
               {fr ? "Changer la langue" : "تبديل لغة الواجهة"}
             </span>
-            <div className="flex overflow-hidden rounded-xl border-2 border-border" dir={dirOf(lang)}>
+            <div
+              className="flex overflow-hidden rounded-xl border-2 border-border"
+              dir={dirOf(lang)}
+            >
               <button
                 type="button"
                 onClick={() => switchLang("ar")}
@@ -221,7 +241,9 @@ function SettingsPage() {
               if (prefs.sound) playSfx("incoming");
               buzz(80);
               toast(fr ? "Test de notification 🔔" : "هادي تجربة تنبيه 🔔", {
-                description: fr ? "Voici comment vous recevrez les alertes" : "هكذا غادي توصلك التنبيهات",
+                description: fr
+                  ? "Voici comment vous recevrez les alertes"
+                  : "هكذا غادي توصلك التنبيهات",
               });
             }}
             className="min-h-14 rounded-2xl bg-primary text-sm font-extrabold text-primary-foreground active:scale-95"

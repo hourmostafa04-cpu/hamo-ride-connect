@@ -162,9 +162,15 @@ export default function MapPicker({
       </div>
       <div ref={el} dir="ltr" className="h-56 w-full" />
       <div className="flex items-center justify-between px-3 py-2 text-[11px] font-semibold text-muted-foreground">
-        <span>{fr ? "Départ" : "التحميل"}: {formatCoords(pickup)}</span>
-        <span>{distanceKm(pickup, destination).toFixed(0)} {fr ? "km" : "كلم"}</span>
-        <span>{fr ? "Arrivée" : "الوجهة"}: {formatCoords(destination)}</span>
+        <span>
+          {fr ? "Départ" : "التحميل"}: {formatCoords(pickup)}
+        </span>
+        <span>
+          {distanceKm(pickup, destination).toFixed(0)} {fr ? "km" : "كلم"}
+        </span>
+        <span>
+          {fr ? "Arrivée" : "الوجهة"}: {formatCoords(destination)}
+        </span>
       </div>
     </div>
   );

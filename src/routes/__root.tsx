@@ -18,7 +18,13 @@ import { LastRouteTracker } from "@/components/hamoula/ResumeWhereYouLeft";
 import { attachGlobalTapSound } from "@/lib/sfx";
 import { loadPrefs } from "@/lib/notif-prefs";
 import { PushPrompt } from "@/components/hamoula/PushPrompt";
-import { applyLanguage, dirOf, readLanguage, type AppLanguage, useAppLanguage } from "@/lib/app-language";
+import {
+  applyLanguage,
+  dirOf,
+  readLanguage,
+  type AppLanguage,
+  useAppLanguage,
+} from "@/lib/app-language";
 
 function NotFoundComponent() {
   const fr = useAppLanguage() === "fr";
@@ -28,9 +34,14 @@ function NotFoundComponent() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">{t("الصفحة ما لقايناش", "Page introuvable")}</h2>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">
+          {t("الصفحة ما لقايناش", "Page introuvable")}
+        </h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          {t("الصفحة اللي كتقلب عليها ما بقاتش موجودة ولا تبدلات البلاصة ديالها.", "La page que vous cherchez n'existe pas ou a été déplacée.")}
+          {t(
+            "الصفحة اللي كتقلب عليها ما بقاتش موجودة ولا تبدلات البلاصة ديالها.",
+            "La page que vous cherchez n'existe pas ou a été déplacée.",
+          )}
         </p>
         <div className="mt-6">
           <Link
@@ -61,7 +72,10 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
           {t("تعذّر تحميل الصفحة", "Cette page n'a pas pu être chargée")}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {t("وقع مشكل تقني من جهتنا. تقدر تعاود المحاولة أو ترجع للرئيسية.", "Une erreur technique est survenue. Vous pouvez réessayer ou retourner à l'accueil.")}
+          {t(
+            "وقع مشكل تقني من جهتنا. تقدر تعاود المحاولة أو ترجع للرئيسية.",
+            "Une erreur technique est survenue. Vous pouvez réessayer ou retourner à l'accueil.",
+          )}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
@@ -93,19 +107,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "مول طرانسبور | اختر دورك وابدأ النقل" },
       {
         name: "description",
-        content: "منصة مول طرانسبور لنقل البضائع في المغرب: صاحب بضاعة أو صاحب شاحنة، ابدأ في دقائق.",
+        content:
+          "منصة مول طرانسبور لنقل البضائع في المغرب: صاحب بضاعة أو صاحب شاحنة، ابدأ في دقائق.",
       },
       { property: "og:title", content: "مول طرانسبور | اختر دورك وابدأ النقل" },
       {
         property: "og:description",
-        content: "منصة مول طرانسبور لنقل البضائع في المغرب: صاحب بضاعة أو صاحب شاحنة، ابدأ في دقائق.",
+        content:
+          "منصة مول طرانسبور لنقل البضائع في المغرب: صاحب بضاعة أو صاحب شاحنة، ابدأ في دقائق.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "مول طرانسبور | اختر دورك وابدأ النقل" },
       {
         name: "twitter:description",
-        content: "منصة مول طرانسبور لنقل البضائع في المغرب: صاحب بضاعة أو صاحب شاحنة، ابدأ في دقائق.",
+        content:
+          "منصة مول طرانسبور لنقل البضائع في المغرب: صاحب بضاعة أو صاحب شاحنة، ابدأ في دقائق.",
       },
       {
         property: "og:image",
