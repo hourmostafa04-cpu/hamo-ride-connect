@@ -9,6 +9,9 @@ import { useHamoula, type Bid } from "@/lib/hamoula-store";
 import { useAppLanguage } from "@/lib/app-language";
 
 export const Route = createFileRoute("/offers")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    loadId: typeof search["loadId"] === "string" ? search["loadId"] : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "عروض أصحاب الشاحنات | مول طرانسبور" },
@@ -83,9 +86,20 @@ function OfferCard({
 function OffersPage() {
   const fr = useAppLanguage() === "fr";
   const navigate = useNavigate();
-  const { profile, request, activeLoad, bids, acceptBid, declineBid, refreshBoard, boardLoading } =
-    useHamoula();
+  const {
+    profile,
+    request,
+    myLoads,
+    bids,
+    acceptBid,
+    declineBid,
+    refreshBoard,
+    boardLoading,
+    openTrip,
+  } = useHamoula();
   const [busy, setBusy] = useState<string | null>(null);
+  const { loadId } = Route.useSearch();
+  const activeLoad = loadId ? myLoads.find((l) => l.id === loadId) : myLoads[0];
 
   useEffect(() => {
     if (profile.role === "driver") navigate({ to: "/driver" });
@@ -94,7 +108,7 @@ function OffersPage() {
   const truckLabel = findTruck(activeLoad?.truck ?? request.truck).label;
 
   const realOffers = bids
-    .filter((b) => activeLoad !== null && b.loadId === activeLoad.id && b.status === "pending")
+    .filter((b) => activeLoad && b.loadId === activeLoad.id && b.status === "pending")
     .sort((a, b) => a.price - b.price);
 
   const onAccept = (b: Bid) => {
@@ -105,7 +119,12 @@ function OffersPage() {
         toast.success(fr ? "Chauffeur accepté ✅" : "تقبل صاحب الشاحنة ✅", {
           description: `${b.driver || (fr ? "Chauffeur" : "صاحب الشاحنة")} · ${b.price} ${fr ? "MAD" : "درهم"}`,
         });
-        return refreshBoard().catch(() => {});
+        return refreshBoard()
+          .catch(() => {})
+          .then(() => {
+            openTrip(b.loadId);
+            return navigate({ to: "/tracking" });
+          });
       })
       .catch(() => {
         toast.error(fr ? "Opération impossible, réessayez" : "تعذر تنفيذ العملية، حاول مرة أخرى");
@@ -137,7 +156,7 @@ function OffersPage() {
         title={fr ? "Offres chauffeurs" : "عروض أصحاب الشاحنات"}
         showBack
         backTo="/"
-        subtitle={`${request.pickup.split(" - ")[0]} ← ${request.destination.split(" - ")[0]} · ${truckLabel}`}
+        subtitle={`${(activeLoad?.pickup ?? request.pickup).split(" - ")[0]} ← ${(activeLoad?.destination ?? request.destination).split(" - ")[0]} · ${truckLabel}`}
       />
 
       <div className="flex-1 space-y-4 px-5 py-5">
@@ -170,6 +189,15 @@ function OffersPage() {
           </section>
         )}
 
+        {activeLoad?.status === "assigned" && (
+          <Link
+            to="/tracking"
+            onClick={() => openTrip(activeLoad.id)}
+            className="flex min-h-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground font-bold"
+          >
+            {fr ? "Suivre le trajet" : "تتبع الرحلة"}
+          </Link>
+        )}
         <Link
           to="/request"
           className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-border py-3 text-sm font-bold text-muted-foreground"

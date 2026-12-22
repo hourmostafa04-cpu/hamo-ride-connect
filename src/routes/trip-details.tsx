@@ -51,9 +51,9 @@ function nowTime() {
 function stepLabel(step: string, fr: boolean) {
   if (!fr) return step;
   const map: Record<string, string> = {
-    "تم القبول": "Accepté",
-    "السائق فالطريق": "Chauffeur en route",
-    "تم التحميل": "Chargement effectué",
+    "تم قبول العرض": "Accepté",
+    "السائق في الطريق": "Chauffeur en route",
+    "تم تحميل البضاعة": "Chargement effectué",
     "تم التسليم": "Livré",
   };
   return map[step] ?? step;
@@ -189,6 +189,7 @@ function TripDetailsPage() {
             <ContactActions
               seed={driver?.id ?? request.loadId ?? "hamoula-trip"}
               name={counterpartName}
+              {...(rateePhone ? { phone: rateePhone } : {})}
               {...(request.loadId ? { chatLoadId: request.loadId } : {})}
             />
           </div>

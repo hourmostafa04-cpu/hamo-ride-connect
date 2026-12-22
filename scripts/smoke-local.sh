@@ -27,3 +27,4 @@ done
 if [ "$ready" != 1 ]; then cat "$log" >&2; exit 1; fi
 node scripts/smoke-auth.mjs
 node scripts/smoke-roles.mjs
+node scripts/smoke-trip.mjs

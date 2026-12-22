@@ -203,8 +203,9 @@ type Ctx = {
 
   request: TripRequest;
   updateRequest: (patch: Partial<TripRequest>) => void;
+  advanceTrip: (status: TripStatus) => Promise<void>;
   resetRequest: () => void;
-  /** When true the active trip advances on its own (demo live feed). */
+  /** Enable the live location display; never advance trip status automatically. */
   tripLive: boolean;
   setTripLive: (v: boolean) => void;
   loads: Load[];
@@ -298,7 +299,6 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
   const [myLocation, setMyLocation] = useState<LatLng | null>(null);
   const [geoStatus, setGeoStatus] = useState<GeoStatus>("idle");
   const watchId = useRef<number | null>(null);
-  const hydrated = useRef(false);
   const boardRef = useRef(board);
   boardRef.current = board;
   /** True while a publish is in flight — blocks the draft autosave race. */
@@ -418,7 +418,6 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
       }
       localStorage.setItem(ACCOUNTS_MIGRATED_KEY, "1");
     }
-    hydrated.current = true;
     setReady(true);
 
     // استرجاع الجلسة: كنعتمدو على Supabase (refresh token) ماشي على الحساب المحلي.
@@ -497,9 +496,10 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!hydrated.current) return;
+    // Do not persist the initial empty state until the stored board is restored.
+    if (!ready) return;
     localStorage.setItem(BOARD_KEY, JSON.stringify(board));
-  }, [board]);
+  }, [board, ready]);
 
   const switchProfile = useCallback((id: string) => {
     setProfileId(id);
@@ -592,10 +592,7 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
   const [boardLoading, setBoardLoading] = useState(false);
   const [boardError, setBoardError] = useState<string | null>(null);
 
-  /** آخر حالة جات من القاعدة — ما نعاودوش نكتبوها (الطرف الآخر ما عندوش الحق). */
-  const serverStatusRef = useRef<{ loadId: string; status: TripStatus } | null>(null);
-  const loadsRef = useRef<Load[]>([]);
-  loadsRef.current = board.loads;
+  const statusWriteRef = useRef(false);
 
   /** Pull requests + offers from the shared database. */
   const refreshFromDb = useCallback(async () => {
@@ -610,8 +607,6 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
         const remoteStatus = live?.tripStatus as TripStatus | undefined;
         const syncRequest =
           live && remoteStatus && b.request.status !== "draft" && remoteStatus !== b.request.status;
-        if (live && remoteStatus)
-          serverStatusRef.current = { loadId: live.id, status: remoteStatus };
         return {
           ...b,
           loads: remote.loads,
@@ -706,36 +701,29 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
 
   // Live tracking is only an on/off display preference. Trip state never advances by timer.
   const [tripLive, setTripLive] = useState(false);
-  const tripStatus = board.request.status;
-  const currentLoadId = board.request.loadId ?? null;
-
-  // Persist every lifecycle change of the active trip.
-  useEffect(() => {
-    if (!ready || !currentLoadId || tripStatus === "draft") return;
-    const fromServer = serverStatusRef.current;
-    if (fromServer && fromServer.loadId === currentLoadId && fromServer.status === tripStatus)
-      return;
-    // الحالة المحفوظة فالجهاز هي نفسها اللي فالقاعدة؟ ما كاين ما يتكتب.
-    if (loadsRef.current.find((l) => l.id === currentLoadId)?.tripStatus === tripStatus) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        // السيرفر أولاً: الحالة كتتبدل فالواجهة غير بعد ما تتأكد فالقاعدة.
-        await saveLoadStatus(currentLoadId, { tripStatus });
-        if (cancelled) return;
-        void notifyEvent("trip-status", { loadId: currentLoadId });
-        setBoard((b) => ({
-          ...b,
-          loads: b.loads.map((l) => (l.id === currentLoadId ? { ...l, tripStatus } : l)),
-        }));
-      } catch (e) {
-        console.error("[hamoula] saveLoadStatus فشل — الحالة ما تبدلاتش فالقاعدة", e);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [ready, currentLoadId, tripStatus]);
+  // A status is written only by an explicit action, never by hydration or polling.
+  const advanceTrip = useCallback(async (status: TripStatus) => {
+    const current = boardRef.current.request;
+    const id = current.loadId;
+    const steps: TripStatus[] = ["matched", "enroute", "loaded", "delivered"];
+    const index = steps.indexOf(current.status);
+    if (!id || index < 0 || steps[index + 1] !== status || statusWriteRef.current) {
+      throw new Error("Invalid trip transition");
+    }
+    statusWriteRef.current = true;
+    try {
+      await saveLoadStatus(id, { tripStatus: status });
+      setBoard((b) => ({
+        ...b,
+        loads: b.loads.map((l) => (l.id === id ? { ...l, tripStatus: status } : l)),
+        request:
+          b.request.loadId === id ? { ...b.request, status, updatedAt: Date.now() } : b.request,
+      }));
+      void notifyEvent("trip-status", { loadId: id });
+    } finally {
+      statusWriteRef.current = false;
+    }
+  }, []);
 
   const publishLoad = useCallback(
     async (patch: Partial<TripRequest>): Promise<Load> => {
@@ -841,6 +829,7 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
       if (!bid) return b;
       accepted = { ...bid, status: "accepted" };
       const offer = bidToOffer(bid);
+      const load = b.loads.find((l) => l.id === bid.loadId);
       // Persist: request becomes "تم قبول سائق", the winning offer is saved.
       // القبول عملية واحدة آمنة فالسيرفر: كتحسم العرض وترفض الباقي وتحدّث الطلب.
       const others = b.bids.filter((x) => x.loadId === bid.loadId && x.id !== bidId);
@@ -853,6 +842,7 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
                 ...l,
                 status: "assigned" as const,
                 tripStatus: "matched" as const,
+                price: bid.price,
                 acceptedOffer: offer,
               }
             : l,
@@ -866,6 +856,18 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
         ),
         request: {
           ...b.request,
+          ...(load
+            ? {
+                pickup: load.pickup,
+                destination: load.destination,
+                cargo: load.cargo,
+                pickupPoint: load.pickupPoint,
+                destinationPoint: load.destinationPoint,
+                truck: load.truck,
+                capacity: load.capacity ?? "",
+                voiceNote: load.voiceNote,
+              }
+            : {}),
           loadId: bid.loadId,
           status: "matched",
           price: bid.price,
@@ -893,7 +895,6 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
       const l = b.loads.find((x) => x.id === loadId);
       if (!l) return b;
       // فتح الرحلة ماشي تغيير ديال الحالة — ما نعاودوش نكتبوها فالقاعدة.
-      serverStatusRef.current = { loadId: l.id, status: (l.tripStatus ?? "matched") as TripStatus };
       return {
         ...b,
         request: {
@@ -980,7 +981,7 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const activeLoad = board.loads.find((l) => l.status === "open") ?? board.loads[0] ?? null;
+  const activeLoad = board.loads.find((l) => l.id === board.request.loadId) ?? null;
 
   const myBidFor = useCallback(
     (loadId: string) =>
@@ -1037,6 +1038,7 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
 
       request: board.request,
       updateRequest,
+      advanceTrip,
       resetRequest,
       tripLive,
       setTripLive,
@@ -1081,6 +1083,7 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
       board,
       activeLoad,
       updateRequest,
+      advanceTrip,
       resetRequest,
       tripLive,
       publishLoad,

@@ -7,7 +7,7 @@ import { PhoneFrame, AppHeader, LiveBadge, useHomePath } from "@/components/hamo
 import { ContactActions } from "@/components/hamoula/ContactActions";
 import { ShareTrip } from "@/components/hamoula/ShareTrip";
 import { VoiceBanner, VoiceRecorderSheet } from "@/components/hamoula/Voice";
-import { VoiceNotePlayer } from "@/components/hamoula/Voice";
+import { ChatVoiceBubble } from "@/components/hamoula/ChatVoiceBubble";
 import { tripSteps } from "@/lib/hamoula-data";
 import { tripRefLabel } from "@/lib/trip-ref";
 import { useHamoula, type TripStatus, phoneKey } from "@/lib/hamoula-store";
@@ -54,8 +54,8 @@ export const Route = createFileRoute("/tracking")({
 
 const statusByStep: TripStatus[] = ["matched", "enroute", "loaded", "delivered"];
 
-function nowTime(lang: "ar" | "fr") {
-  return new Date().toLocaleTimeString(lang === "fr" ? "fr-MA" : "ar-MA", {
+function messageTime(lang: "ar" | "fr", timestamp: number) {
+  return new Date(timestamp).toLocaleTimeString(lang === "fr" ? "fr-MA" : "ar-MA", {
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -69,15 +69,21 @@ function TrackingPage() {
     profile,
     account,
     request,
-    updateRequest,
+    advanceTrip,
     tripLive,
     setTripLive,
     activeLoad,
+    bids,
     myLocation,
   } = useHamoula();
   const homePath = useHomePath();
   const driver = request.acceptedOffer;
   const loadId = request.loadId ?? activeLoad?.id ?? "";
+  const acceptedBid = bids.find(
+    (b) => b.id === driver?.id && b.loadId === loadId && b.status === "accepted",
+  );
+  const contactPhone =
+    account?.role === "driver" ? activeLoad?.shipperPhone : acceptedBid?.driverPhone;
 
   const counterpartName =
     profile.role === "driver"
@@ -98,6 +104,7 @@ function TrackingPage() {
   const [draft, setDraft] = useState("");
   const [recording, setRecording] = useState(false);
   const [sending, setSending] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [locationSyncError, setLocationSyncError] = useState<string | null>(null);
   const locationErrorShownRef = useRef(false);
   const [persistedLocation, setPersistedLocation] = useState<TripLocation | null>(null);
@@ -142,6 +149,7 @@ function TrackingPage() {
   useEffect(() => {
     if (!loadId) return;
     let alive = true;
+    setMessages([]);
     void fetchMessages(loadId)
       .then((rows) => {
         if (alive) setMessages(rows);
@@ -155,8 +163,22 @@ function TrackingPage() {
     const off = subscribeMessages(loadId, (message) => {
       setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
     });
+    // Realtime can be disconnected on mobile networks; recover missing messages.
+    const poll = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      void fetchMessages(loadId)
+        .then((rows) => {
+          if (alive)
+            setMessages((prev) => {
+              const byId = new Map([...prev, ...rows].map((row) => [row.id, row]));
+              return [...byId.values()].sort((a, b) => a.createdAt - b.createdAt);
+            });
+        })
+        .catch(() => {});
+    }, 5000);
     return () => {
       alive = false;
+      window.clearInterval(poll);
       off();
     };
   }, [loadId, fr]);
@@ -237,13 +259,24 @@ function TrackingPage() {
     fr,
   ]);
 
-  const endTrip = () => {
-    if (!canUpdateTrip) return;
-    setTripLive(false);
-    updateRequest({ status: "delivered" });
-    playSfx("success");
-    toast.success(fr ? "Trajet terminé" : "تسالات الرحلة، الله يسهل عليكم");
-    navigate({ to: "/trip-details" });
+  const changeStatus = async (status: TripStatus, finish = false) => {
+    if (!canUpdateTrip || updating) return;
+    setUpdating(true);
+    try {
+      await advanceTrip(status);
+      if (status === "delivered") {
+        setTripLive(false);
+        playSfx("success");
+        toast.success(fr ? "Trajet terminé" : "تسالات الرحلة، الله يسهل عليكم");
+        if (finish) navigate({ to: "/trip-details" });
+      }
+    } catch {
+      toast.error(
+        fr ? "Statut non enregistré, réessayez" : "ما تبدلاتش حالة الرحلة، عاود المحاولة",
+      );
+    } finally {
+      setUpdating(false);
+    }
   };
 
   const send = async () => {
@@ -296,6 +329,7 @@ function TrackingPage() {
             <ContactActions
               seed={driver?.id ?? request.loadId ?? "hamoula-trip"}
               name={counterpartName}
+              {...(contactPhone ? { phone: contactPhone } : {})}
             />
           </div>
         </section>
@@ -367,7 +401,16 @@ function TrackingPage() {
                   {i <= current ? <Check className="size-4" /> : i + 1}
                 </span>
                 <span className="flex-1 text-sm">
-                  <span className={i <= current ? "font-bold" : "text-muted-foreground"}>{s}</span>
+                  <span className={i <= current ? "font-bold" : "text-muted-foreground"}>
+                    {fr
+                      ? [
+                          "Offre acceptée",
+                          "Chauffeur en route",
+                          "Marchandise chargée",
+                          "Livraison effectuée",
+                        ][i]
+                      : s}
+                  </span>
                   {i === current && !done && (
                     <span className="ms-2 text-[11px] font-semibold text-primary">
                       {fr ? "En cours" : "جارية الآن"}
@@ -382,11 +425,9 @@ function TrackingPage() {
             <div className="mt-5 space-y-3">
               <div className="flex gap-3">
                 <button
-                  onClick={() => {
-                    const next = current + 1;
-                    updateRequest({ status: statusByStep[next]! });
-                  }}
-                  className="flex-1 rounded-xl border-2 border-primary py-3 text-sm font-bold text-primary"
+                  disabled={updating}
+                  onClick={() => void changeStatus(statusByStep[current + 1]!)}
+                  className="flex-1 rounded-xl border-2 border-primary py-3 text-sm font-bold text-primary disabled:opacity-50"
                 >
                   {fr ? "Mettre à jour" : "تحديث الحالة الآن"}
                 </button>
@@ -403,12 +444,15 @@ function TrackingPage() {
                       : "تشغيل التتبع"}
                 </button>
               </div>
-              <button
-                onClick={endTrip}
-                className="w-full rounded-xl bg-primary py-3 text-sm font-extrabold text-primary-foreground active:scale-95"
-              >
-                {fr ? "Terminer le trajet" : "إنهاء الرحلة"}
-              </button>
+              {request.status === "loaded" && (
+                <button
+                  disabled={updating}
+                  onClick={() => void changeStatus("delivered", true)}
+                  className="w-full rounded-xl bg-primary py-3 text-sm font-extrabold text-primary-foreground active:scale-95"
+                >
+                  {fr ? "Terminer le trajet" : "إنهاء الرحلة"}
+                </button>
+              )}
             </div>
           )}
         </section>
@@ -476,15 +520,14 @@ function TrackingPage() {
                 >
                   {m.voice ? (
                     <div className="w-56">
-                      <VoiceNotePlayer
-                        duration={m.voice.duration}
-                        transcript={m.voice.transcript || (fr ? "Message vocal" : "رسالة صوتية")}
-                      />
+                      <ChatVoiceBubble voice={m.voice} />
                     </div>
                   ) : (
                     <p>{m.body}</p>
                   )}
-                  <span className="mt-1 block text-[10px] opacity-70">{nowTime(lang)}</span>
+                  <span className="mt-1 block text-[10px] opacity-70">
+                    {messageTime(lang, m.createdAt)}
+                  </span>
                 </div>
               );
             })}

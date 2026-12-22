@@ -430,8 +430,9 @@ export function OrderForm({ isHome = false }: { isHome?: boolean }) {
             resettingFormRef.current = true;
             setSubmitting(true);
 
+            let newLoadId: string;
             try {
-              await publishLoad({
+              const published = await publishLoad({
                 pickup,
                 destination,
                 pickupPoint,
@@ -441,6 +442,7 @@ export function OrderForm({ isHome = false }: { isHome?: boolean }) {
                 capacity,
                 price: Number(price) || 0,
               });
+              newLoadId = published.id;
             } catch (err) {
               resettingFormRef.current = false;
               setSubmitting(false);
@@ -464,7 +466,7 @@ export function OrderForm({ isHome = false }: { isHome?: boolean }) {
                 "Nous cherchons des camions proches de vous",
               ),
             });
-            navigate({ to: "/offers" });
+            navigate({ to: "/offers", search: { loadId: newLoadId } });
           }}
         >
           <CityField

@@ -272,7 +272,7 @@ try {
   );
   s.writes.rejectLoad = false;
   await send.click();
-  await s.p.waitForURL("**/offers", { timeout: 12000 });
+  await s.p.waitForURL((url) => url.pathname === "/offers", { timeout: 12000 });
   check(
     s.writes.loadAttempts === 2 && s.writes.published.length === 1,
     "request retry saves exactly one mock load",

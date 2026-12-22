@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Phone, MessageCircle, Copy, Check, Link as LinkIcon } from "lucide-react";
 import { useAppLanguage } from "@/lib/app-language";
 import {
-  driverPhone,
+  normalizePhone,
   formatPhone,
   openDialer,
   openExternal,
@@ -14,7 +14,6 @@ import { ChatButton } from "@/components/hamoula/ChatButton";
 
 /** Call + WhatsApp + copy actions for a driver's number (always visible, never empty). */
 export function ContactActions({
-  seed,
   phone,
   name,
   compact = false,
@@ -26,12 +25,24 @@ export function ContactActions({
   compact?: boolean;
   chatLoadId?: string;
 }) {
-  const number = driverPhone(seed, phone);
+  const number = phone ? normalizePhone(phone) : "";
   const pretty = formatPhone(number);
   const waUrl = whatsappHref(number);
   const [copied, setCopied] = useState(false);
   const [waCopied, setWaCopied] = useState(false);
   const fr = useAppLanguage() === "fr";
+
+  // Never substitute a generated number for a real customer's missing phone.
+  if (!/^0[5-7]\d{8}$/.test(number)) {
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-muted-foreground">
+          {fr ? "Numéro de contact indisponible" : "رقم الهاتف غير متوفر"}
+        </p>
+        {chatLoadId && <ChatButton loadId={chatLoadId} className="w-full justify-center py-3" />}
+      </div>
+    );
+  }
 
   const copy = async () => {
     try {
