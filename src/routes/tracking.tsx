@@ -564,36 +564,27 @@ function TrackingPage() {
             onClose={() => setRecording(false)}
             title={fr ? "Message vocal" : "رسالة صوتية للسائق"}
             hint={fr ? "Parle maintenant, on l'envoie après" : "هضر دابا، ونبعتوها منين تسالي"}
-            transcript={
-              fr
-                ? "Le chargement est prêt devant la porte."
-                : "السلام، البضاعة واجدة قدام الباب، الله يعاونك."
-            }
-            onSend={(note) => {
-              setRecording(false);
-              void (async () => {
-                try {
-                  if (!loadId) throw new Error("loadId missing");
-                  if (!note.audioUrl) throw new Error("audio missing");
-                  const blob = await (await fetch(note.audioUrl)).blob();
-                  const path = await uploadVoice(loadId, blob);
-                  await sendMessage({
-                    loadId,
-                    body: "",
-                    voice: {
-                      path,
-                      duration: note.duration,
-                      ...(note.transcript ? { transcript: note.transcript } : {}),
-                    },
-                  });
-                  playSfx("send");
-                  toast.success(fr ? "Message vocal envoyé" : "تبعتات الرسالة الصوتية");
-                } catch (e) {
-                  toast.error(fr ? "Échec d'envoi du vocal" : "تعذر إرسال الرسالة الصوتية", {
-                    description: e instanceof Error ? e.message : undefined,
-                  });
-                }
-              })();
+            onSend={async (note) => {
+              if (!loadId || !note.audioUrl) return false;
+              try {
+                const blob = await (await fetch(note.audioUrl)).blob();
+                const path = await uploadVoice(loadId, blob);
+                await sendMessage({
+                  loadId,
+                  body: "",
+                  voice: {
+                    path,
+                    duration: note.duration,
+                    ...(note.transcript ? { transcript: note.transcript } : {}),
+                  },
+                });
+                setRecording(false);
+                toast.success(fr ? "Message vocal envoyé" : "تبعتات الرسالة الصوتية");
+                return true;
+              } catch {
+                toast.error(fr ? "Échec d'envoi du vocal" : "تعذر إرسال الرسالة الصوتية");
+                return false;
+              }
             }}
           />
         </section>

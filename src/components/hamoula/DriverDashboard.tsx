@@ -32,7 +32,8 @@ import {
   stopSpeaking,
 } from "@/components/hamoula/Voice";
 import { Button } from "@/components/ui/button";
-import { findTruck, driverVoiceReplies, capacityKg } from "@/lib/hamoula-data";
+import { findTruck, capacityKg } from "@/lib/hamoula-data";
+import { spokenPriceMad } from "@/lib/voice-field-values";
 import { useHamoula, type Load } from "@/lib/hamoula-store";
 import { GpsChip } from "@/components/hamoula/GpsChip";
 import { ContactActions } from "@/components/hamoula/ContactActions";
@@ -554,7 +555,7 @@ function LoadCard({
       playSfx("send");
       toast.success(
         voiceNote
-          ? t("تبعتات الرسالة الصوتية مع العرض", "Message vocal envoyé avec l’offre")
+          ? t("تبعت النص مع العرض", "Texte envoyé avec l’offre")
           : t("تبعت العرض ديالك", "Offre envoyée"),
         {
           description: fr
@@ -712,7 +713,7 @@ function LoadCard({
             className="flex w-full items-center justify-center gap-3 rounded-2xl bg-accent py-4 text-lg font-extrabold text-accent-foreground active:opacity-90"
           >
             <Mic className="size-7" />
-            {t("جاوب برسالة صوتية", "Répondre par message vocal")}
+            {t("عرض بالإملاء الصوتي", "Dicter une offre")}
           </button>
 
           {sheet && (
@@ -776,13 +777,27 @@ function LoadCard({
           <VoiceRecorderSheet
             open={recording}
             onClose={() => setRecording(false)}
-            title={t("رسالة صوتية لمول السلعة", "Message vocal à l’expéditeur")}
-            hint={t("قول الثمن ديالك ووقت الوصول", "Indiquez votre prix et votre heure d’arrivée")}
-            transcript={driverVoiceReplies[1]!}
+            title={t("إملاء العرض", "Dicter l’offre")}
+            hint={t(
+              "قول الثمن ديالك بالدرهم وراجعو قبل الإرسال. هنا كيتبعت الثمن والنص فقط.",
+              "Dictez votre prix en dirhams, puis vérifiez-le. Seuls le prix et le texte sont envoyés ici.",
+            )}
+            transcriptOnly
+            transcribeMode="price"
             onSend={async (note) => {
-              if (await submitBid(Number(counter) || load.price, "counter", note)) {
-                setRecording(false);
+              const amount = spokenPriceMad(note.transcript);
+              if (amount === null) {
+                toast.error(
+                  t(
+                    "الثمن ماشي واضح — صححو بالدرهم",
+                    "Prix non compris — corrigez le montant en dirhams",
+                  ),
+                );
+                return false;
               }
+              const ok = await submitBid(amount, "counter", note);
+              if (ok) setRecording(false);
+              return ok;
             }}
           />
         </>

@@ -374,12 +374,20 @@ export function strictSpokenPhoneDigits(text: string): string {
   return out;
 }
 
-/** Strict phone parse: digits only, +212/212 folded, capped at 10 digits. */
-export function strictSpokenPhone(text: string): { digits: string; phone: string | null } {
-  let d = foldPrefix(strictSpokenPhoneDigits(text)).replace(/\D/g, "");
+/** Strict phone parse: fold only a leading international prefix; never accept an overlong take. */
+export function strictSpokenPhone(text: string): {
+  digits: string;
+  phone: string | null;
+  overflow: boolean;
+} {
+  let d = strictSpokenPhoneDigits(text).replace(/\D/g, "");
   if (d.startsWith("00212")) d = `0${d.slice(5)}`;
   else if (d.startsWith("212")) d = `0${d.slice(3)}`;
   if (/^[5-7]/.test(d)) d = `0${d}`;
-  d = d.slice(0, 10);
-  return { digits: d, phone: /^0[5-7]\d{8}$/.test(d) ? d : null };
+  const overflow = d.length > 10;
+  return {
+    digits: d.slice(0, 10),
+    phone: !overflow && /^0[5-7]\d{8}$/.test(d) ? d : null,
+    overflow,
+  };
 }

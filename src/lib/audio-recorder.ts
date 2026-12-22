@@ -20,6 +20,9 @@ export type RecorderOptions = {
   onSilence?: () => void;
   /** Silence (ms) after speech before onSilence fires. */
   silenceMs?: number;
+  /** Bound memory and microphone time even if a noisy room never goes silent. */
+  maxDurationMs?: number;
+  initialSilenceMs?: number;
   /** Fires when speech is detected for the first time. */
   onSpeech?: () => void;
   /** Live 16 kHz mono 16-bit PCM frames, for realtime streaming (Deepgram). */
@@ -99,7 +102,15 @@ export function micErrorMessage(e: unknown): string {
 
 /** Start capturing mic audio; resolves once the stream is live. */
 export async function startRecording(options: RecorderOptions = {}): Promise<RecorderHandle> {
-  const { onLevel, onSilence, onSpeech, onPcm, silenceMs = 2000 } = options;
+  const {
+    onLevel,
+    onSilence,
+    onSpeech,
+    onPcm,
+    silenceMs = 2000,
+    maxDurationMs = 60_000,
+    initialSilenceMs = 12_000,
+  } = options;
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
     throw new MicError("unsupported");
   }
@@ -128,7 +139,13 @@ export async function startRecording(options: RecorderOptions = {}): Promise<Rec
     throw new MicError("unsupported");
   }
 
-  const ctx = new Ctor();
+  let ctx: AudioContext;
+  try {
+    ctx = new Ctor();
+  } catch {
+    stream.getTracks().forEach((t) => t.stop());
+    throw new MicError("failed");
+  }
   // Wait for the context to actually run: on iOS/Safari a suspended context
   // silently swallows the first few hundred ms (the first spoken word).
   try {
@@ -137,27 +154,51 @@ export async function startRecording(options: RecorderOptions = {}): Promise<Rec
     /* ignore — some browsers reject resume() outside a gesture */
   }
 
-  const source = ctx.createMediaStreamSource(stream);
-  const processor = ctx.createScriptProcessor(4096, 1, 1);
+  let source: MediaStreamAudioSourceNode;
+  let processor: ScriptProcessorNode;
+  let mute: GainNode;
+  try {
+    source = ctx.createMediaStreamSource(stream);
+    processor = ctx.createScriptProcessor(4096, 1, 1);
+    mute = ctx.createGain();
+    mute.gain.value = 0;
+    source.connect(processor);
+    processor.connect(mute);
+    mute.connect(ctx.destination);
+  } catch {
+    stream.getTracks().forEach((t) => t.stop());
+    void ctx.close().catch(() => {});
+    throw new MicError("failed");
+  }
   const chunks: Float32Array[] = [];
   let current = 0;
   let heardSpeech = false;
   let lastLoud = performance.now();
   let finished = false;
 
-  // Pre-roll: everything captured from graph start is kept, so the ~300ms
-  // before the first loud frame is always part of the WAV.
-  const PRE_ROLL_MS = 300;
-  const preRollFrames = Math.max(1, Math.ceil((PRE_ROLL_MS / 1000) * ctx.sampleRate) / 4096);
-  const startedAt = performance.now();
-
-  // Adaptive noise floor: measured over the first 300ms, so quiet speakers
-  // still trigger speech detection instead of being treated as silence.
+  // Keep the first word (including a speaker who starts immediately), rather
+  // than treating it as calibration noise. Cap background adaptation so a
+  // loud first syllable cannot make every later syllable "silent".
   let noiseFloor = 0;
-  let calibFrames = 0;
-  const MIN_THRESHOLD = 0.012;
+  const startedAt = performance.now();
+  let tornDown = false;
+  const requestFinish = () => {
+    if (finished || tornDown) return;
+    finished = true;
+    onSilence?.();
+  };
+  const timer = window.setInterval(() => {
+    const now = performance.now();
+    if (
+      now - startedAt >= maxDurationMs ||
+      (!heardSpeech && now - startedAt >= initialSilenceMs) ||
+      (heardSpeech && now - lastLoud >= silenceMs)
+    )
+      requestFinish();
+  }, 100);
 
   processor.onaudioprocess = (e) => {
+    if (finished || tornDown) return;
     const data = e.inputBuffer.getChannelData(0);
     chunks.push(new Float32Array(data));
     if (onPcm) {
@@ -176,34 +217,21 @@ export async function startRecording(options: RecorderOptions = {}): Promise<Rec
 
     const now = performance.now();
 
-    // Calibrate on the pre-roll window before judging speech.
-    if (now - startedAt < PRE_ROLL_MS || calibFrames < preRollFrames) {
-      noiseFloor = Math.max(noiseFloor, peak);
-      calibFrames++;
-      lastLoud = now;
-      return;
-    }
-
-    const threshold = Math.max(MIN_THRESHOLD, noiseFloor * 1.8);
-
+    const threshold = Math.max(0.012, Math.min(0.03, noiseFloor * 1.8));
     if (peak > threshold) {
       if (!heardSpeech) onSpeech?.();
       heardSpeech = true;
       lastLoud = now;
-    } else if (heardSpeech && !finished && now - lastLoud > silenceMs) {
-      finished = true;
-      onSilence?.();
+    } else {
+      if (!heardSpeech) noiseFloor = noiseFloor * 0.9 + peak * 0.1;
+      if (heardSpeech && now - lastLoud >= silenceMs) requestFinish();
     }
   };
 
-  source.connect(processor);
-  // Keep the graph alive without echoing the mic back to the speakers.
-  const mute = ctx.createGain();
-  mute.gain.value = 0;
-  processor.connect(mute);
-  mute.connect(ctx.destination);
-
   const teardown = () => {
+    if (tornDown) return;
+    tornDown = true;
+    window.clearInterval(timer);
     processor.onaudioprocess = null;
     try {
       processor.disconnect();
@@ -226,7 +254,7 @@ export async function startRecording(options: RecorderOptions = {}): Promise<Rec
       finished = true;
       const rate = ctx.sampleRate;
       teardown();
-      if (!chunks.length) return null;
+      if (!chunks.length || !heardSpeech) return null;
       const blob = encodeWav(chunks, rate);
       return blob.size > 2048 ? blob : null;
     },

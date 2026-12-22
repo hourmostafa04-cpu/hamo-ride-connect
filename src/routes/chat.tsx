@@ -164,14 +164,16 @@ function ChatPage() {
 
   const push = useCallback(
     async (body: string, voice: { path: string; duration: number; transcript?: string } | null) => {
-      if (!loadId || !account) return;
+      if (!loadId || !account) return false;
       setSending(true);
       try {
         await sendMessage({ loadId, body, voice });
 
         markRead(loadId);
+        return true;
       } catch {
         toast.error(fr ? "Message non envoyé" : "ما تبعتاتش الرسالة — عاود المحاولة");
+        return false;
       } finally {
         setSending(false);
       }
@@ -182,8 +184,7 @@ function ChatPage() {
   const submit = async () => {
     const body = text.trim();
     if (!body || sending) return;
-    setText("");
-    await push(body, null);
+    if (await push(body, null)) setText((value) => (value.trim() === body ? "" : value));
   };
 
   if (!ready || checkingAccess) {
@@ -291,29 +292,26 @@ function ChatPage() {
         open={recording}
         onClose={() => setRecording(false)}
         title={fr ? "Message vocal" : "رسالة صوتية"}
-        hint={
-          fr ? "Parlez et nous l'envoyons automatiquement" : "قول رسالتك ونحبسو وحدنا منين تسالي"
-        }
-        transcript={fr ? "Message vocal" : "رسالة صوتية"}
-        onSend={(note) => {
-          setRecording(false);
-          void (async () => {
-            if (!note.audioUrl || !loadId) {
-              toast.error(fr ? "Aucun enregistrement" : "ما كاين حتى تسجيل");
-              return;
-            }
-            try {
-              const blob = await (await fetch(note.audioUrl)).blob();
-              const path = await uploadVoice(loadId, blob);
-              await push("", {
-                path,
-                duration: note.duration,
-                ...(note.transcript ? { transcript: note.transcript } : {}),
-              });
-            } catch {
-              toast.error(fr ? "Message vocal non envoyé" : "ما تبعتاتش الرسالة الصوتية");
-            }
-          })();
+        hint={fr ? "Parlez, vérifiez puis envoyez" : "قول رسالتك وراجع التسجيل قبل الإرسال"}
+        onSend={async (note) => {
+          if (!note.audioUrl || !loadId) {
+            toast.error(fr ? "Aucun enregistrement" : "ما كاين حتى تسجيل");
+            return false;
+          }
+          try {
+            const blob = await (await fetch(note.audioUrl)).blob();
+            const path = await uploadVoice(loadId, blob);
+            const ok = await push("", {
+              path,
+              duration: note.duration,
+              ...(note.transcript ? { transcript: note.transcript } : {}),
+            });
+            if (ok) setRecording(false);
+            return ok;
+          } catch {
+            toast.error(fr ? "Message vocal non envoyé" : "ما تبعتاتش الرسالة الصوتية");
+            return false;
+          }
         }}
       />
     </PhoneFrame>

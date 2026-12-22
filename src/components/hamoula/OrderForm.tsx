@@ -51,6 +51,7 @@ import {
 } from "@/lib/voice-order";
 
 import { smartParse } from "@/lib/smart-parse";
+import { spokenPriceMad, spokenWeightKg } from "@/lib/voice-field-values";
 import { emptyOrderForm, orderFormFromRequest, resetRequestPatch } from "@/lib/order-form-state";
 
 import CityField from "@/components/hamoula/CityField";
@@ -83,6 +84,35 @@ export function OrderForm({ isHome = false }: { isHome?: boolean }) {
   const [price, setPrice] = useState(initial.price);
   /** True once the price came from voice or manual typing — estimates never override it. */
   const [priceLocked, setPriceLocked] = useState(false);
+  const priceVoice = useAiDictation({
+    mode: "price",
+    onText: (_, raw) => {
+      const n = spokenPriceMad(raw);
+      if (n === null) {
+        toast.error(
+          t("ما فهمناش الثمن بالدرهم — قول ثمن واحد", "Indiquez un seul montant en dirhams"),
+        );
+        return;
+      }
+      setPrice(String(n));
+      setPriceLocked(true);
+      toast.success(t("الثمن بالصوت", "Prix saisi par la voix"), { description: n + " MAD" });
+    },
+    onError: (m) => toast.error(m),
+  });
+  const weightVoice = useAiDictation({
+    mode: "weight",
+    onText: (_, raw) => {
+      const kg = spokenWeightKg(raw);
+      if (kg === null) {
+        toast.error(t("قول الوزن بوضوح: كيلو ولا طن", "Indiquez le poids en kilos ou en tonnes"));
+        return;
+      }
+      setCapacity(kg + " كلغ");
+      toast.success(t("الوزن بالصوت", "Poids saisi par la voix"), { description: kg + " kg" });
+    },
+    onError: (m) => toast.error(m),
+  });
   /** True while the request is being published — blocks a second submit. */
   const [submitting, setSubmitting] = useState(false);
   /** Blocks the previous render's autosave from restoring a truck while the form is resetting. */
@@ -132,6 +162,8 @@ export function OrderForm({ isHome = false }: { isHome?: boolean }) {
 
   /** Fresh empty request: clears the form, the map route and the stored draft. */
   const resetForm = () => {
+    priceVoice.cancel();
+    weightVoice.cancel();
     resettingFormRef.current = true;
     const empty = emptyOrderForm();
     setPickup(empty.pickup);
@@ -416,6 +448,22 @@ export function OrderForm({ isHome = false }: { isHome?: boolean }) {
               });
               return;
             }
+            if (priceVoice.state !== "idle" || weightVoice.state !== "idle") {
+              toast.info(t("تسنى حتى يكمل الصوت", "Attendez la fin de la saisie vocale"));
+              return;
+            }
+            if (
+              capacity &&
+              ((capacityKg(capacity) ?? 0) <= 0 || (capacityKg(capacity) ?? 0) > truckMaxKg(truck))
+            ) {
+              toast.error(
+                t(
+                  "الوزن أكبر من حمولة الشاحنة المختارة",
+                  "Le poids dépasse la capacité du camion choisi",
+                ),
+              );
+              return;
+            }
             if (finalPrice <= 0) {
               toast.error(t("الثمن غير صالح", "Prix invalide"), {
                 description: t(
@@ -535,6 +583,50 @@ export function OrderForm({ isHome = false }: { isHome?: boolean }) {
 
           <NotesField value={notes} onChange={setNotes} />
 
+          <div data-testid="weight-field">
+            <label className="mb-2 block text-sm font-bold">
+              {t("وزن البضاعة (اختياري)", "Poids de la marchandise (facultatif)")}
+            </label>
+            <div className="flex items-center gap-3 rounded-2xl border-2 border-border bg-card px-4 py-3 focus-within:border-primary">
+              <input
+                aria-label={t("الوزن بالكيلو", "Poids en kg")}
+                inputMode="numeric"
+                value={capacityKg(capacity) ?? ""}
+                placeholder="500"
+                onChange={(e) => {
+                  weightVoice.cancel();
+                  const value = e.target.value.replace(/[^0-9]/g, "");
+                  setCapacity(value ? value + " كلغ" : "");
+                }}
+                className="w-full bg-transparent text-lg font-bold outline-none"
+              />
+              <span className="text-sm font-bold text-muted-foreground">kg</span>
+              <button
+                type="button"
+                onClick={weightVoice.toggle}
+                aria-label={t("تسجيل صوتي للوزن", "Saisie vocale du poids")}
+                className={`grid size-10 shrink-0 place-items-center rounded-xl border-2 ${weightVoice.state === "listening" ? "animate-pulse border-primary bg-primary text-primary-foreground" : "border-border bg-secondary"}`}
+              >
+                {weightVoice.state === "processing" || weightVoice.state === "starting" ? (
+                  <Loader2 className="size-5 animate-spin" />
+                ) : (
+                  <Mic className="size-5" />
+                )}
+              </button>
+            </div>
+            {weightVoice.state !== "idle" && (
+              <p className="mt-1 text-xs font-bold text-primary">
+                {weightVoice.state === "listening"
+                  ? t("قول الوزن، مثلاً جوج طن", "Dites le poids, par exemple deux tonnes")
+                  : t("كنعالجو الصوت...", "Traitement de la voix...")}
+              </p>
+            )}
+            {truck && (capacityKg(capacity) ?? 0) > truckMaxKg(truck) && (
+              <p className="mt-1 text-xs font-bold text-destructive">
+                {t("الوزن أكبر من حمولة هاد الشاحنة", "Poids supérieur à la capacité du camion")}
+              </p>
+            )}
+          </div>
           <div className="rounded-3xl border-2 border-primary/25 bg-card p-4 shadow-soft">
             <p className="text-center text-lg font-extrabold">
               {t("نوع الشاحنة", "Type de camion")}
@@ -596,15 +688,36 @@ export function OrderForm({ isHome = false }: { isHome?: boolean }) {
               <Banknote className="size-5 text-primary" />
               <input
                 inputMode="numeric"
+                aria-label={t("الثمن بالدرهم", "Prix en dirhams")}
                 value={price}
                 onChange={(e) => {
+                  priceVoice.cancel();
                   setPrice(e.target.value.replace(/\D/g, ""));
                   setPriceLocked(true);
                 }}
                 className="w-full bg-transparent text-2xl font-extrabold outline-none"
               />
               <span className="text-sm font-bold text-muted-foreground">{fr ? "MAD" : "درهم"}</span>
+              <button
+                type="button"
+                onClick={priceVoice.toggle}
+                aria-label={t("تسجيل صوتي للثمن", "Saisie vocale du prix")}
+                className={`grid size-10 shrink-0 place-items-center rounded-xl border-2 ${priceVoice.state === "listening" ? "animate-pulse border-primary bg-primary text-primary-foreground" : "border-border bg-secondary"}`}
+              >
+                {priceVoice.state === "processing" || priceVoice.state === "starting" ? (
+                  <Loader2 className="size-5 animate-spin" />
+                ) : (
+                  <Mic className="size-5" />
+                )}
+              </button>
             </div>
+            {priceVoice.state !== "idle" && (
+              <p className="mt-1 text-xs font-bold text-primary">
+                {priceVoice.state === "listening"
+                  ? t("قول الثمن بالدرهم", "Dites le prix en dirhams")
+                  : t("كنعالجو الصوت...", "Traitement de la voix...")}
+              </p>
+            )}
             <p className="mt-2 text-xs text-muted-foreground">
               {priceLocked
                 ? t(
@@ -706,13 +819,16 @@ function CargoField({ value, onChange }: { value: string; onChange: (v: string) 
         <input
           value={value}
           placeholder={t("مثال: رملة، خضرة، أجهزة...", "Exemple : sable, légumes, appareils...")}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            dictation.cancel();
+            onChange(e.target.value);
+          }}
           className="w-full bg-transparent text-base font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground"
         />
         <button
           type="button"
           aria-label={t("تسجيل صوتي لنوع السلعة", "Saisie vocale du type de marchandise")}
-          onClick={() => (dictation.state === "listening" ? dictation.stop() : dictation.start())}
+          onClick={dictation.toggle}
           className={`grid size-10 shrink-0 place-items-center rounded-xl border-2 transition ${
             dictation.state === "listening"
               ? "animate-pulse border-primary bg-primary text-primary-foreground"
@@ -742,8 +858,8 @@ function NotesField({ value, onChange }: { value: string; onChange: (v: string) 
   const fr = useAppLanguage() === "fr";
   const t = (ar: string, frText: string) => (fr ? frText : ar);
   const dictation = useAiDictation({
-    mode: "general",
-    silenceMs: 2000,
+    mode: "message",
+    silenceMs: 3000,
     onText: (text) => {
       const spoken = text
         .replace(/[.،,!؟?]/g, " ")
@@ -764,7 +880,7 @@ function NotesField({ value, onChange }: { value: string; onChange: (v: string) 
   return (
     <div data-testid="notes-field">
       <label className="mb-2 block text-sm font-bold">
-        {t("ملاحظات اختيارية", "Notes facultatives")}
+        {t("ملاحظات مؤقتة (ما كتتبعتش مع الطلب)", "Notes temporaires (non envoyées)")}
       </label>
       <div className="flex items-start gap-3 rounded-2xl border-2 border-border bg-card px-4 py-3 focus-within:border-primary">
         <NotebookPen className="mt-1 size-5 shrink-0 text-primary" />
@@ -775,13 +891,16 @@ function NotesField({ value, onChange }: { value: string; onChange: (v: string) 
             "مثال: التحميل سهل، التسليم قبل الخمسة...",
             "Exemple : chargement facile, livraison avant 17h...",
           )}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            dictation.cancel();
+            onChange(e.target.value);
+          }}
           className="min-h-20 w-full resize-none bg-transparent text-base font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground"
         />
         <button
           type="button"
           aria-label={t("تسجيل صوتي للملاحظات", "Saisie vocale des notes")}
-          onClick={() => (dictation.state === "listening" ? dictation.stop() : dictation.start())}
+          onClick={dictation.toggle}
           className={`grid size-10 shrink-0 place-items-center rounded-xl border-2 transition ${
             dictation.state === "listening"
               ? "animate-pulse border-primary bg-primary text-primary-foreground"

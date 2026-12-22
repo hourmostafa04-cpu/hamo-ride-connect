@@ -35,3 +35,17 @@ describe("manual phone correction after wrong dictation", () => {
     expect(pendingAfterManualPhoneEdit(name)).toBe(name);
   });
 });
+
+describe("one microphone lease for all fields", () => {
+  it("cancels the old field and stale release cannot cancel the new one", async () => {
+    const { claimVoiceInput } = await import("./voice-session");
+    const calls: string[] = [];
+    const a = claimVoiceInput(() => calls.push("a"));
+    const b = claimVoiceInput(() => calls.push("b"));
+    a();
+    const c = claimVoiceInput(() => calls.push("c"));
+    b();
+    c();
+    expect(calls).toEqual(["a", "b"]);
+  });
+});

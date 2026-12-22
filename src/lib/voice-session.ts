@@ -23,3 +23,13 @@ export type PendingVoice = { field: string; text: string } | null;
 export function pendingAfterManualPhoneEdit<P extends PendingVoice>(pending: P): P | null {
   return pending && pending.field === "phone" ? null : pending;
 }
+
+/** Exactly one active voice take across field microphones and recording sheets. */
+let activeVoice: (() => void) | null = null;
+export function claimVoiceInput(cancel: () => void): () => void {
+  if (activeVoice && activeVoice !== cancel) activeVoice();
+  activeVoice = cancel;
+  return () => {
+    if (activeVoice === cancel) activeVoice = null;
+  };
+}

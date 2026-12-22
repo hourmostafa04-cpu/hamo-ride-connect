@@ -2,10 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 const schema = z.object({
-  audioBase64: z.string().min(16),
+  audioBase64: z.string().min(16).max(28_000_000),
   mimeType: z.string().min(3).max(80),
   /** "phone" switches the prompt to digit-by-digit dictation. */
-  mode: z.enum(["general", "phone", "city", "cargo"]).optional(),
+  mode: z
+    .enum(["general", "phone", "city", "cargo", "name", "price", "weight", "message"])
+    .optional(),
 });
 
 /** Transcribe a recorded voice note (Arabic/Darija) with OpenAI gpt-4o-transcribe. */
@@ -57,6 +59,15 @@ export const transcribeVoiceNote = createServerFn({ method: "POST" })
       "مواد البناء، أجهزة، ملابس، دقيق، زيت، ماء، طوب، جبس، آجور، بضاعة. " +
       "اكتب فقط اسم السلعة بكلمات قليلة بلا مدن ولا أثمان ولا أرقام.";
 
+    const fieldPrompts = {
+      name: "تسجيل لاسم شخص مغربي. اكتب فقط الاسم والنسب كما نطق بهما بالعربية أو الفرنسية؛ لا تخمّن أسماء ولا تضف أرقاماً أو كلمات.",
+      price:
+        "تسجيل قصير لثمن بالدرهم المغربي. اكتب المبلغ ووحدته كما نطقه المستخدم بالدارجة أو الفرنسية. لا تحوّل السنتيم أو الريال إلى درهم ولا تخمّن أي رقم.",
+      weight:
+        "تسجيل قصير لوزن البضاعة. انقل الرقم والوزن ووحدته كما نطق: كيلوغرام، كيلو، طن، نصف طن، طن ونص، أو الفرنسية. لا تغيّر الوحدات ولا تقرّب الوزن.",
+      message:
+        "رسالة صوتية بين شخصين بالدارجة المغربية. انقل الكلام كما قيل، بما فيه الفرنسية أو العربية. لا تؤلف نصاً ولا تعيد صياغته ولا تكمل كلاماً غير مسموع.",
+    };
     const PROMPT =
       data.mode === "phone"
         ? PHONE_PROMPT
@@ -64,7 +75,9 @@ export const transcribeVoiceNote = createServerFn({ method: "POST" })
           ? CITY_PROMPT
           : data.mode === "cargo"
             ? CARGO_PROMPT
-            : ORDER_PROMPT;
+            : data.mode && data.mode in fieldPrompts
+              ? fieldPrompts[data.mode as keyof typeof fieldPrompts]
+              : ORDER_PROMPT;
 
     const form = new FormData();
     form.append("file", new Blob([bytes], { type: base }), `recording.${ext}`);
@@ -83,15 +96,14 @@ export const transcribeVoiceNote = createServerFn({ method: "POST" })
       method: "POST",
       headers: { Authorization: `Bearer ${openAiKey ?? apiKey}` },
       body: form,
+      signal: AbortSignal.timeout(45_000),
     });
 
     if (!res.ok) {
-      const detail = await res.text().catch(() => "");
       return {
         text: "",
         error: "gateway" as const,
         status: res.status,
-        detail: detail.slice(0, 300),
       };
     }
 

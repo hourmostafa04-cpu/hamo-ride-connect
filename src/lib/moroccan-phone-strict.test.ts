@@ -31,6 +31,11 @@ describe("strict phone dictation (digit per word)", () => {
     );
   });
 
+  it("never accepts a clipped or repeated phone dictation", () => {
+    expect(strictSpokenPhone("06123456789")).toMatchObject({ phone: null, overflow: true });
+    expect(strictSpokenPhone("0612345678 0612345678").phone).toBeNull();
+    expect(strictSpokenPhone("0621212345").phone).toBe("0621212345");
+  });
   it("returns null while the number is incomplete or invalid", () => {
     expect(strictSpokenPhone("صفر ستة واحد جوج").phone).toBeNull();
     expect(strictSpokenPhone("صفر واحد جوج ثلاثة ربعة خمسة ستة سبعة تمنية تسعة").phone).toBeNull();

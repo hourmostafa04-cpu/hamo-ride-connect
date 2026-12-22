@@ -3,6 +3,7 @@ import { Mic, Play, Pause, Trash2, Volume2, Square, Check, X } from "lucide-reac
 import { playSfx } from "@/lib/sfx";
 import { startRecording, micErrorMessage, type RecorderHandle } from "@/lib/audio-recorder";
 import { transcribeBlob } from "@/hooks/use-ai-dictation";
+import { claimVoiceInput, createVoiceSession } from "@/lib/voice-session";
 import { useAppLanguage } from "@/lib/app-language";
 
 let arabicVoice: SpeechSynthesisVoice | null = null;
@@ -307,19 +308,24 @@ export function VoiceRecorderSheet({
   onTranscript,
   title,
   hint,
-  transcript,
+  transcriptOnly = false,
+  transcribeMode = "message",
 }: {
   open: boolean;
   onClose: () => void;
-  onSend: (note: RecordedNote) => void;
+  onSend: (note: RecordedNote) => void | boolean | Promise<void | boolean>;
   onTranscript?: (text: string) => void;
   title: string;
   hint: string;
-  transcript: string;
+  transcript?: string;
+  transcriptOnly?: boolean;
+  transcribeMode?: "message" | "price";
 }) {
   const fr = useAppLanguage() === "fr";
   const t = (ar: string, frText: string) => (fr ? frText : ar);
   const [recording, setRecording] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [sending, setSending] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [levels, setLevels] = useState<number[]>(() => Array(BAR_COUNT).fill(14));
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
@@ -332,6 +338,12 @@ export function VoiceRecorderSheet({
   const handleRef = useRef<RecorderHandle | null>(null);
   const urlRef = useRef<string | null>(null);
   const finishingRef = useRef(false);
+  const startingRef = useRef(false);
+  const sendLock = useRef(false);
+  const voiceSession = useRef(createVoiceSession());
+  const tokenRef = useRef(0);
+  const releaseRef = useRef<(() => void) | null>(null);
+
   const transcriptCbRef = useRef(onTranscript);
   transcriptCbRef.current = onTranscript;
 
@@ -343,77 +355,109 @@ export function VoiceRecorderSheet({
     });
   }, []);
 
-  /** Stop the take, encode the WAV, and let the Darija-aware AI transcribe it. */
+  const cleanup = useCallback(() => {
+    voiceSession.current.invalidate();
+    handleRef.current?.cancel();
+    handleRef.current = null;
+    startingRef.current = false;
+    finishingRef.current = false;
+    releaseRef.current?.();
+    releaseRef.current = null;
+    if (urlRef.current && !sendLock.current) URL.revokeObjectURL(urlRef.current);
+    urlRef.current = null;
+  }, []);
+
+  const cancelTake = useCallback(() => {
+    cleanup();
+    setStarting(false);
+    setRecording(false);
+    setProcessing(false);
+    setAudioUrl(null);
+    setHeard("");
+    setSilenceSoon(false);
+  }, [cleanup]);
+
+  /** Stop, retain the actual recording, then try transcription. */
   const finish = useCallback(async () => {
     const handle = handleRef.current;
     if (!handle || finishingRef.current) return;
+    const token = tokenRef.current;
     finishingRef.current = true;
     handleRef.current = null;
     playSfx("stop");
     setSilenceSoon(false);
     setRecording(false);
     setLevels(Array(BAR_COUNT).fill(14));
-
-    const blob = await handle.stop();
-    if (!blob) {
-      finishingRef.current = false;
-      setError(
-        t(
-          "ما سمعنا والو — عاود سجل قريب من الميكرو",
-          "Aucun son capté — rapprochez-vous du micro et réessayez",
-        ),
-      );
-      return;
-    }
-    const url = URL.createObjectURL(blob);
-    urlRef.current = url;
-    setAudioUrl(url);
-
     setProcessing(true);
-    const { text, error: err } = await transcribeBlob(blob);
-    setProcessing(false);
-    finishingRef.current = false;
-    if (text) {
-      setHeard(text);
-      transcriptCbRef.current?.(text);
-    } else if (err) {
-      setError(err);
+    try {
+      const blob = await handle.stop();
+      if (!voiceSession.current.isCurrent(token)) return;
+      if (!blob) {
+        setError("ما سمعنا والو — عاود سجل قريب من الميكرو");
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      urlRef.current = url;
+      setAudioUrl(url);
+      const { text, error: err } = await transcribeBlob(blob, transcribeMode);
+      if (!voiceSession.current.isCurrent(token)) return;
+      if (text) setHeard(text);
+      else if (err) setError(err);
+      if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(20);
+    } catch {
+      if (voiceSession.current.isCurrent(token)) setError("تعذر تسجيل الصوت — عاود المحاولة");
+    } finally {
+      if (voiceSession.current.isCurrent(token)) {
+        finishingRef.current = false;
+        setProcessing(false);
+        releaseRef.current?.();
+        releaseRef.current = null;
+      }
     }
-    if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(20);
-  }, []);
-
-  const cleanup = useCallback(() => {
-    handleRef.current?.cancel();
-    handleRef.current = null;
-  }, []);
+  }, [transcribeMode]);
 
   const start = useCallback(async () => {
-    if (handleRef.current || finishingRef.current) return;
+    if (handleRef.current || startingRef.current || finishingRef.current || sendLock.current)
+      return;
+    cancelTake();
+    const token = voiceSession.current.begin();
+    tokenRef.current = token;
+    releaseRef.current = claimVoiceInput(cancelTake);
     setError(null);
     setSeconds(0);
-    setHeard("");
-    setSilenceSoon(false);
-    setAudioUrl(null);
-    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    urlRef.current = null;
-
+    startingRef.current = true;
+    setStarting(true);
     try {
-      handleRef.current = await startRecording({
-        silenceMs: 2000,
-        onLevel: pushLevel,
-        onSpeech: () => setSilenceSoon(false),
+      const handle = await startRecording({
+        silenceMs: 4000,
+        maxDurationMs: 90000,
+        onLevel: (v) => {
+          if (voiceSession.current.isCurrent(token)) pushLevel(v);
+        },
+        onSpeech: () => {
+          if (voiceSession.current.isCurrent(token)) setSilenceSoon(false);
+        },
         onSilence: () => {
+          if (!voiceSession.current.isCurrent(token)) return;
           setSilenceSoon(true);
           void finish();
         },
       });
-      playSfx("record");
+      if (!voiceSession.current.isCurrent(token)) {
+        handle.cancel();
+        return;
+      }
+      handleRef.current = handle;
+      startingRef.current = false;
+      setStarting(false);
       setRecording(true);
+      playSfx("record");
     } catch (e) {
-      setRecording(false);
+      if (!voiceSession.current.isCurrent(token)) return;
+      cancelTake();
       setError(micErrorMessage(e));
     }
-  }, [finish, pushLevel]);
+  }, [finish, pushLevel, cancelTake]);
 
   const stop = useCallback(() => void finish(), [finish]);
 
@@ -445,27 +489,42 @@ export function VoiceRecorderSheet({
   };
 
   const requestClose = () => {
-    if (recording || audioUrl || heard.trim()) setConfirmClose(true);
+    if (sending) return;
+    if (recording || starting || processing || audioUrl || heard.trim()) setConfirmClose(true);
     else close();
   };
 
   const retry = () => {
+    cancelTake();
     discardTake();
     void start();
   };
 
-  const confirmSend = () => {
+  const confirmSend = async () => {
     const text = heard.trim();
-    playSfx("send");
-    if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(30);
-    if (text) onTranscript?.(text);
-    onSend({
-      duration: Math.max(seconds, 1),
-      transcript:
-        text || (audioUrl ? t("رسالة صوتية مسجلة", "Message vocal enregistré") : transcript),
-      ...(audioUrl ? { audioUrl } : {}),
-    });
-    urlRef.current = null;
+    if (!audioUrl || processing || starting || sendLock.current || (transcriptOnly && !text))
+      return;
+    sendLock.current = true;
+    setSending(true);
+    const sentUrl = audioUrl;
+    try {
+      const result = await onSend({
+        duration: Math.max(seconds, 1),
+        transcript: text,
+        ...(transcriptOnly ? {} : { audioUrl: sentUrl }),
+      });
+      if (result === false) return;
+      if (text) transcriptCbRef.current?.(text);
+      playSfx("send");
+      URL.revokeObjectURL(sentUrl);
+      urlRef.current = null;
+      setAudioUrl(null);
+    } catch {
+      setError("ما تبعتش التسجيل — عاود المحاولة");
+    } finally {
+      sendLock.current = false;
+      setSending(false);
+    }
   };
 
   if (!open) return null;
@@ -535,6 +594,10 @@ export function VoiceRecorderSheet({
               </button>
             </div>
           </div>
+        ) : starting ? (
+          <p className="mt-6 rounded-2xl bg-secondary p-4 text-center font-bold">
+            {t("كنفتحو الميكروفون...", "Ouverture du microphone...")}
+          </p>
         ) : recording ? (
           <>
             <div className="mt-6 flex flex-col items-center gap-4">
@@ -604,12 +667,18 @@ export function VoiceRecorderSheet({
         ) : (
           <>
             <div className="mt-5">
-              <VoiceNotePlayer
-                duration={duration}
-                {...(heard ? { transcript: heard } : audioUrl ? {} : { transcript })}
-                audioUrl={audioUrl}
-                tone="primary"
-              />
+              {audioUrl ? (
+                <VoiceNotePlayer
+                  duration={duration}
+                  transcript={heard}
+                  audioUrl={audioUrl}
+                  tone="primary"
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground text-center">
+                  {t("ما كاين حتى تسجيل", "Aucun enregistrement")}
+                </p>
+              )}
             </div>
             {processing && (
               <p className="mt-3 flex items-center justify-center gap-2 rounded-2xl bg-primary-soft p-3 text-center text-sm font-extrabold text-primary">
@@ -644,15 +713,20 @@ export function VoiceRecorderSheet({
             )}
             <div className="mt-5 space-y-3">
               <button
-                onClick={confirmSend}
-                disabled={processing}
+                onClick={() => void confirmSend()}
+                disabled={processing || sending || !audioUrl || (transcriptOnly && !heard.trim())}
                 className="flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-lg font-extrabold text-primary-foreground disabled:opacity-60"
               >
                 <Check className="size-6" />
-                {t("إرسال وتأكيد الطلب", "Envoyer et confirmer la demande")}
+                {sending
+                  ? t("كنسيفطو...", "Envoi...")
+                  : transcriptOnly
+                    ? t("تأكيد النص وإرسال العرض", "Confirmer le texte et envoyer l’offre")
+                    : t("إرسال التسجيل", "Envoyer l’enregistrement")}
               </button>
               <button
                 onClick={retry}
+                disabled={processing || sending}
                 className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-destructive text-lg font-extrabold text-destructive"
               >
                 <Trash2 className="size-6" />

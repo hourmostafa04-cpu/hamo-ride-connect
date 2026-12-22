@@ -15,18 +15,14 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PhoneFrame, StickyActions } from "@/components/hamoula/PhoneFrame";
-import { Waveform, speak } from "@/components/hamoula/Voice";
+import { Waveform, speak, stopSpeaking } from "@/components/hamoula/Voice";
 import { playSfx } from "@/lib/sfx";
 import { useAiDictation } from "@/hooks/use-ai-dictation";
-import {
-  extractName,
-  latestMoroccanPhone,
-  sanitizePhoneInput,
-  isValidMoroccanPhone,
-} from "@/lib/voice-fill";
+import { latestMoroccanPhone, sanitizePhoneInput, isValidMoroccanPhone } from "@/lib/voice-fill";
 
 import { formatMoroccanPhone, strictSpokenPhone } from "@/lib/moroccan-phone";
-import { pendingAfterManualPhoneEdit } from "@/lib/voice-session";
+import { pendingAfterManualPhoneEdit, createVoiceSession } from "@/lib/voice-session";
+import { spokenNameValue } from "@/lib/voice-field-values";
 import { useHamoula, type RoleId } from "@/lib/hamoula-store";
 import {
   capacityOptions,
@@ -38,8 +34,6 @@ import {
   SEMI_TOP_TONS,
   defaultTonsFor,
 } from "@/lib/hamoula-data";
-import { extractTonnage, extractTruckKind, tonChipFor } from "@/lib/voice-order";
-import { smartParse } from "@/lib/smart-parse";
 import { DEMO_LOGIN_ENABLED, DEMO_OTP_CODE, DEMO_PHONE, demoAccount } from "@/lib/demo-login";
 import { ensureDemoAuthUser } from "@/lib/demo-auth.functions";
 import { useAppLanguage, writeLanguage } from "@/lib/app-language";
@@ -138,96 +132,16 @@ export function RegisterScreen({ onDone }: { onDone: (role: RoleId) => void }) {
   const [heard, setHeard] = useState("");
   const [liveDigits, setLiveDigits] = useState("");
 
-  /** Pick the fleet chips when the speech mentions a truck kind or tonnage (Benne included). */
-  const applyFleetSpeech = (text: string) => {
-    const spokenKind = extractTruckKind(text);
-    if (spokenKind && truckKinds.includes(spokenKind)) {
-      setKind(spokenKind);
-      setTons(isSemiKind(spokenKind) ? SEMI_TOP_TONS : defaultTonsFor(spokenKind));
-      setRole("driver");
-    }
-    const spokenTons = extractTonnage(text);
-    const chip = spokenTons !== null ? tonChipFor(spokenTons, tonOptions) : null;
-    if (chip) {
-      setTons(chip);
-      setRole("driver");
-    }
-    if (spokenKind || chip)
-      toast.success(t("حددنا الشاحنة", "Camion sélectionné"), {
-        description: [spokenKind, chip].filter(Boolean).join(" · "),
-      });
-  };
-
-  const applySpeech = async (field: VoiceField, text: string) => {
-    if (field === "phone") {
-      // STRICT: digit-by-digit only — never combine spoken words into numbers.
-      const strict = strictSpokenPhone(text);
-      if (strict.phone) {
-        setPhone(formatMoroccanPhone(strict.phone));
-        setPhoneTouched(true);
-        setError(null);
-        playSfx("success");
-        toast.success(t("عمرنا رقم التيليفون", "Numéro rempli"), {
-          description: formatMoroccanPhone(strict.phone),
-        });
-        return;
-      }
-      if (strict.digits) {
-        setPhone(strict.digits);
-        setPhoneTouched(true);
-        toast.warning(t("الرقم ما كملش", "Numéro incomplet"), {
-          description: t(
-            "خاص 10 أرقام كيبداو ب 06 / 07",
-            "10 chiffres requis commençant par 06/07",
-          ),
-        });
-        return;
-      }
-      playSfx("error");
-      toast.error(t("ما فهمناش الرقم", "Numéro non compris"), {
-        description: t("عاود قول النمرة رقم برقم", "Redites le numéro chiffre par chiffre"),
-      });
-      return;
-    }
-
-    applyFleetSpeech(text);
-    // AI first (handles Darija spoken numbers), local parsers as fallback.
-    const ai = await smartParse(text);
-    if (ai.truckKind && truckKinds.includes(ai.truckKind)) {
-      setKind(ai.truckKind);
-      setTons(isSemiKind(ai.truckKind) ? SEMI_TOP_TONS : defaultTonsFor(ai.truckKind));
-      setRole("driver");
-    }
-    if (ai.tons !== null) {
-      const chip = tonChipFor(ai.tons, tonOptions);
-      if (chip) {
-        setTons(chip);
-        setRole("driver");
-      }
-    }
-
-    const spokenName = ai.name ?? extractName(text);
-    if (spokenName) {
-      setName(spokenName);
-      playSfx("success");
-      toast.success(t("عمرنا السمية", "Nom rempli"), { description: spokenName });
-      return;
-    }
-    playSfx("error");
-    toast.error(t("ما فهمناش السمية", "Nom non compris"), {
-      description: t("عاود قول السمية ديالك بشوية", "Répétez votre nom lentement"),
-    });
-  };
-
   // AI dictation: we record real audio and let the Darija-aware model transcribe it.
   const fieldRef = useRef<VoiceField>("name");
+  const guidanceRef = useRef(createVoiceSession());
   /** Corrected Darija text waiting for the user's confirmation. */
   const [pending, setPending] = useState<{ field: VoiceField; text: string } | null>(null);
   const [applying, setApplying] = useState(false);
 
   const dictation = useAiDictation({
     silenceMs: 2000,
-    mode: () => (fieldRef.current === "phone" ? "phone" : "general"),
+    mode: () => (fieldRef.current === "phone" ? "phone" : "name"),
     onText: (text, raw) => {
       setListening(null);
       setHeard(text);
@@ -237,7 +151,18 @@ export function RegisterScreen({ onDone }: { onDone: (role: RoleId) => void }) {
       if (field === "phone") {
         // Strict digit-by-digit: the review box holds digits only.
         // Use the RAW transcript: the generic digitizer would merge "واحد وعشرين" into 21.
-        const { digits, phone: valid } = strictSpokenPhone(raw || text);
+        const { digits, phone: valid, overflow } = strictSpokenPhone(raw || text);
+        if (overflow) {
+          setLiveDigits("");
+          setPending(null);
+          toast.error(
+            t(
+              "سمعنا أكثر من 10 أرقام — عاود قول رقم واحد",
+              "Plus de 10 chiffres entendus — dictez un seul numéro",
+            ),
+          );
+          return;
+        }
         setLiveDigits(digits);
         // Fill the visible input immediately with digits only.
         if (digits) {
@@ -256,18 +181,13 @@ export function RegisterScreen({ onDone }: { onDone: (role: RoleId) => void }) {
         }
         return;
       }
-      if (field === "firstName") {
-        setFirstName(text);
-        setPending({ field, text });
+      const value = spokenNameValue(raw || text);
+      if (!value) {
+        toast.error(t("قول الاسم والنسب بلا أرقام", "Dites uniquement le nom, sans chiffres"));
         return;
       }
-      if (field === "lastName") {
-        setLastName(text);
-        setPending({ field, text });
-        return;
-      }
-      // Show the corrected Darija first — nothing is filled before confirmation.
-      setPending({ field, text });
+      // Review before even the visible name input is changed.
+      setPending({ field, text: value });
     },
     onError: (message) => {
       setListening(null);
@@ -304,23 +224,17 @@ export function RegisterScreen({ onDone }: { onDone: (role: RoleId) => void }) {
       });
       return;
     }
-    if (pending.field === "firstName" || pending.field === "lastName") {
-      if (pending.field === "firstName") setFirstName(pending.text);
-      if (pending.field === "lastName") setLastName(pending.text);
-      playSfx("success");
-      toast.success(
-        pending.field === "firstName"
-          ? t("عمرنا الاسم", "Prénom rempli")
-          : t("عمرنا النسب", "Nom de famille rempli"),
-        {
-          description: pending.text,
-        },
-      );
+    const value = spokenNameValue(pending.text);
+    if (!value) {
+      toast.error(t("الاسم غير صالح — صححو بلا أرقام", "Nom invalide — corrigez-le sans chiffres"));
       setApplying(false);
-      setPending(null);
       return;
     }
-    await applySpeech(pending.field, pending.text);
+    if (pending.field === "firstName") setFirstName(value);
+    else if (pending.field === "lastName") setLastName(value);
+    else setName(value);
+    playSfx("success");
+    toast.success(t("عمرنا الاسم", "Nom rempli"), { description: value });
     setApplying(false);
     setPending(null);
   };
@@ -328,33 +242,43 @@ export function RegisterScreen({ onDone }: { onDone: (role: RoleId) => void }) {
   const silenceSoon = dictation.settling;
   const processing = dictation.state === "processing";
 
-  const stopVoice = () => dictation.stop();
+  const stopVoice = () => (dictation.state === "listening" ? dictation.stop() : cancelVoice());
   /** Hard cancel: stops the mic and drops any in-flight transcription. */
   const cancelVoice = () => {
+    guidanceRef.current.invalidate();
+    stopSpeaking();
     dictation.cancel();
     setListening(null);
     setLiveDigits("");
   };
 
   const startVoice = (field: VoiceField) => {
-    if (listening) {
-      stopVoice();
-      if (listening === field) return;
-    }
+    cancelVoice();
     fieldRef.current = field;
     setHeard("");
-    setLiveDigits("");
     setPending(null);
-
-    // Speak the guidance first, then start recording so the mic doesn't hear the prompt.
+    setListening(field);
+    const token = guidanceRef.current.begin();
+    // Callback is guarded: cancel, navigation or manual typing during guidance
+    // must never trigger the microphone after the user has moved on.
+    let begun = false;
     const begin = () => {
-      setListening(field);
+      if (begun || !guidanceRef.current.isCurrent(token)) return;
+      begun = true;
+      stopSpeaking();
       playSfx("record");
       void dictation.start();
     };
-    const spoke = speak(FIELD_PROMPT[field], begin);
-    if (!spoke) begin();
+    speak(FIELD_PROMPT[field], begin);
   };
+
+  useEffect(
+    () => () => {
+      guidanceRef.current.invalidate();
+      stopSpeaking();
+    },
+    [step],
+  );
 
   const phoneDigits = sanitizePhoneInput(phone);
   const phoneValid = isValidMoroccanPhone(phoneDigits);
@@ -376,6 +300,7 @@ export function RegisterScreen({ onDone }: { onDone: (role: RoleId) => void }) {
 
   /** Step 1: request a new verification (Bird channels order: WhatsApp -> SMS). */
   const continueWithPhone = async () => {
+    if (listening) cancelVoice();
     const normalized = normalizePhone(phone);
     // الدخول/التسجيل موحد: غير الرقم هو المطلوب هنا — باقي المعلومات غير للحسابات الجديدة.
     if (!normalized) {
@@ -939,7 +864,11 @@ export function RegisterScreen({ onDone }: { onDone: (role: RoleId) => void }) {
                 <User className="size-6 text-primary" />
                 <input
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    if (listening) cancelVoice();
+                    setPending((p) => (p?.field === "phone" ? p : null));
+                    setName(e.target.value);
+                  }}
                   maxLength={60}
                   placeholder={t("مثال: سعيد المرابط", "Exemple : Saïd El Mourabit")}
                   className="w-full bg-transparent text-base font-bold outline-none placeholder:font-normal placeholder:text-muted-foreground"

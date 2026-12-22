@@ -48,10 +48,12 @@ export default function CityField({
 
   // Debounced Morocco-wide autocomplete; local city list is only an instant fallback.
   useEffect(() => {
+    const id = ++seq.current;
     if (!open) return;
     const q = value.trim();
     if (q.length < 2) {
       setResults([]);
+      setLoading(false);
       return;
     }
     const local: Suggestion[] = searchPlaces(q, 5).map((c) => ({
@@ -62,7 +64,6 @@ export default function CityField({
     }));
     setResults(local);
     setLoading(true);
-    const id = ++seq.current;
     const t = setTimeout(async () => {
       try {
         const remote = await searchMoroccoPlaces({ data: { query: q } });
@@ -80,7 +81,10 @@ export default function CityField({
         if (id === seq.current) setLoading(false);
       }
     }, 300);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      if (seq.current === id) seq.current = id + 1;
+    };
   }, [value, open, fr]);
 
   const choose = async (s: Suggestion) => {
@@ -106,7 +110,7 @@ export default function CityField({
     }
   };
 
-  const useMyLocation = () => {
+  const pickMyLocation = () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       toast.error(
         fr
@@ -177,7 +181,7 @@ export default function CityField({
   // Place-name mic: the spoken text feeds the same autocomplete — no auto-guessing.
   const dictation = useAiDictation({
     mode: "city",
-    silenceMs: 2000,
+    silenceMs: 2500,
     onText: (text) => {
       const spoken = text.replace(/[.،,!؟?]/g, " ").trim();
       if (!spoken) return;
@@ -202,6 +206,7 @@ export default function CityField({
             value={value}
             placeholder={placeholder}
             onChange={(e) => {
+              dictation.cancel();
               onChange(e.target.value);
               setOpen(true);
             }}
@@ -215,7 +220,7 @@ export default function CityField({
           <button
             type="button"
             aria-label={fr ? `Saisie vocale pour ${label}` : `تسجيل صوتي لـ ${label}`}
-            onClick={() => (dictation.state === "listening" ? dictation.stop() : dictation.start())}
+            onClick={dictation.toggle}
             className={`grid size-10 shrink-0 place-items-center rounded-xl border-2 transition ${
               dictation.state === "listening"
                 ? "animate-pulse border-primary bg-primary text-primary-foreground"
@@ -244,7 +249,10 @@ export default function CityField({
         {showGps && (
           <button
             type="button"
-            onClick={useMyLocation}
+            onClick={() => {
+              dictation.cancel();
+              pickMyLocation();
+            }}
             disabled={locating}
             className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-primary bg-primary-soft px-4 py-3 text-sm font-bold text-accent-foreground disabled:opacity-70"
           >
@@ -264,13 +272,16 @@ export default function CityField({
         )}
 
         {open && results.length > 0 && (
-          <ul className="absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-auto rounded-2xl border-2 border-border bg-card shadow-soft">
+          <ul className="mt-2 max-h-72 overflow-auto rounded-2xl border-2 border-border bg-card shadow-soft">
             {results.map((c) => (
               <li key={c.key}>
                 <button
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => void choose(c)}
+                  onClick={() => {
+                    dictation.cancel();
+                    void choose(c);
+                  }}
                   className="flex w-full items-start gap-2 px-4 py-3 text-right text-sm font-bold hover:bg-secondary"
                 >
                   <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -294,7 +305,10 @@ export default function CityField({
           <button
             key={c.label}
             type="button"
-            onClick={() => onPick(c.label, c.point)}
+            onClick={() => {
+              dictation.cancel();
+              onPick(c.label, c.point);
+            }}
             className={`rounded-full border-2 px-3 py-1 text-xs font-bold ${
               value === c.label
                 ? "border-primary bg-primary-soft text-accent-foreground"
