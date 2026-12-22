@@ -29,3 +29,4 @@ node scripts/smoke-auth.mjs
 node scripts/smoke-roles.mjs
 node scripts/smoke-trip.mjs
 node scripts/smoke-voice.mjs
+node scripts/smoke-audio-capture.mjs

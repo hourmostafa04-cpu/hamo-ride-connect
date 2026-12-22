@@ -12,6 +12,8 @@ describe("Darija field isolation", () => {
     ["mille cinq cents dirhams", 1500],
     ["300 DH", 300],
     ["ثمن 800 درهم", 800],
+    ["خمس مية درهم", 500],
+    ["ربع مية درهم", 400],
   ])("price: %s", (spoken, expected) => expect(spokenPriceMad(spoken)).toBe(expected));
   it.each([
     "جوج طن",
@@ -39,10 +41,28 @@ describe("Darija field isolation", () => {
     ["20 طن", 20000],
     ["30 طن", 30000],
     ["جوج طن ونص", 2500],
+    ["جوج طن و500 كيلو", 2500],
+    ["طن و250 كيلو", 1250],
+    ["طن وربع مية كيلو", 1400],
+    ["2 tonnes et 350 kg", 2350],
+    ["deux tonnes et demie", 2500],
+    ["une tonne et demie", 1500],
+    ["demi-tonne", 500],
+    ["ربع طن", 250],
+    ["ثلاثة أرباع طن", 750],
   ])("weight: %s", (spoken, expected) => expect(spokenWeightKg(spoken)).toBe(expected));
-  it.each(["1500 درهم", "300", "31 طن", "0 كيلو", "700 كيلو أو 800 كيلو", "0600000009 كيلو"])(
-    "reject unrelated or invalid weight: %s",
-    (spoken) => expect(spokenWeightKg(spoken)).toBeNull(),
+  it.each([
+    "1500 درهم",
+    "300",
+    "31 طن",
+    "0 كيلو",
+    "700 كيلو أو 800 كيلو",
+    "0600000009 كيلو",
+    "2 طن و1500 كيلو",
+    "30 طن و500 كيلو",
+    "2 طن و500 درهم",
+  ])("reject unrelated or invalid weight: %s", (spoken) =>
+    expect(spokenWeightKg(spoken)).toBeNull(),
   );
   it.each([
     ["سميتي محمد العلوي", "محمد العلوي"],

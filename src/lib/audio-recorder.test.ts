@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodeWav } from "./audio-recorder";
+import { encodeWav, voiceActivity } from "./audio-recorder";
 
 describe("WAV capture format", () => {
   it.each([16000, 44100, 48000])(
@@ -26,5 +26,21 @@ describe("WAV capture format", () => {
     expect(v.getInt16(44, true)).toBe(-32768);
     expect(v.getInt16(46, true)).toBe(0);
     expect(v.getInt16(48, true)).toBe(32767);
+  });
+});
+
+describe("voice activity before encoding", () => {
+  it("does not interpret a single loud click as speech", () => {
+    const frame = new Float32Array(4096);
+    frame[17] = 0.7;
+    expect(voiceActivity(frame, 0).audible).toBe(false);
+  });
+  it("does not treat quiet background noise as speech", () => {
+    const frame = Float32Array.from({ length: 4096 }, (_, i) => Math.sin(i * 0.7) * 0.003);
+    expect(voiceActivity(frame, 0.001).audible).toBe(false);
+  });
+  it("retains a quiet sustained voice-like signal", () => {
+    const frame = Float32Array.from({ length: 4096 }, (_, i) => Math.sin(i * 0.12) * 0.018);
+    expect(voiceActivity(frame, 0.001).audible).toBe(true);
   });
 });

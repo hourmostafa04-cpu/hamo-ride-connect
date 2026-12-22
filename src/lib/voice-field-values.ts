@@ -62,7 +62,12 @@ function singleNumber(text: string): number | null {
     .replace(/\bquatre[ -]+vingts?[ -]+dix\b/gi, "90")
     .replace(/\bquatre[ -]+vingts?\b/gi, "80")
     .replace(/\bsoixante[ -]+dix\b/gi, "70");
-  const normalized = normalizeNum(s);
+  // ASR sometimes splits compound Darija hundreds into two words. Treat
+  // "ربع مية" and "ربعمية" the same, rather than adding 4 + 100.
+  const normalized = normalizeNum(s).replace(
+    /(?<![\p{L}])(تلت|تلات|ثلاث|ربع|اربع|خمس|ست|سبع|تمن|تمان|تسع)\s+(?:ميه|مايه)(?![\p{L}])/gu,
+    "$1ميه",
+  );
   const words = normalized.split(" ").filter(Boolean);
   const numbers = parseSpokenNumbers(normalized);
   if (numbers.length !== 1 || numbers[0]?.start !== 0 || numbers[0].end !== words.length - 1)
@@ -82,6 +87,34 @@ export function spokenPriceMad(text: string): number | null {
 /** Explicit mass unit required. The result is in kg, with no truck-size guess. */
 export function spokenWeightKg(text: string): number | null {
   let s = clean(text);
+  // Mixed mass utterances: explicit units in both parts, never infer a missing unit.
+  const mixed =
+    /^(.*?)\s*(?:طن|طون|tonnes?)\s*(?:و|et|\+)\s*(.*?)\s*(?:كيلوغرام(?:ات)?|كيلو|كيلوات|كلغ|كغ|kg|kilos?|kilogrammes?)$/iu.exec(
+      s,
+    );
+  if (mixed) {
+    const whole = mixed[1]?.trim() ? singleNumber(mixed[1]) : 1;
+    const remainder = singleNumber(mixed[2] ?? "");
+    if (
+      whole === null ||
+      remainder === null ||
+      !Number.isInteger(whole) ||
+      !Number.isInteger(remainder) ||
+      whole <= 0 ||
+      remainder < 0 ||
+      remainder >= 1000
+    )
+      return null;
+    const kg = whole * 1000 + remainder;
+    return kg <= 30000 ? kg : null;
+  }
+  // French half-ton expressions frequently occur in mixed Darija.
+  s = s
+    .replace(/\b(?:une demi[ -]tonne|demi[ -]tonne)$/iu, "نص طن")
+    .replace(/\b(tonnes?)\s+et\s+demie?$/iu, "$1 ونص")
+    .replace(/^une tonne(?![\p{L}])/iu, "طن");
+  if (/^(?:ربع)\s+(?:طن|طون|tonne)$/iu.test(s)) return 250;
+  if (/^(?:ثلاثة أرباع|تلاتة رباع)\s+(?:طن|طون|tonne)$/iu.test(s)) return 750;
   // Darija dual and common fractional forms. Keep the decimal exact.
   if (/^(?:طنين|طنان)$/u.test(s)) return 2000;
   if (/^(?:نص|نصف)\s+(?:طن|طون|tonne)$/iu.test(s)) return 500;

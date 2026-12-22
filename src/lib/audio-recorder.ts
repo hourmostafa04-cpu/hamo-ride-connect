@@ -31,6 +31,26 @@ export type RecorderOptions = {
 
 const TARGET_RATE = 16000;
 
+/** Separate sustained audible energy from a single click or electrical spike. */
+export function frameEnergy(data: Float32Array) {
+  let peak = 0;
+  let squares = 0;
+  for (let i = 0; i < data.length; i++) {
+    const value = data[i] ?? 0;
+    peak = Math.max(peak, Math.abs(value));
+    squares += value * value;
+  }
+  return { peak, rms: Math.sqrt(squares / Math.max(1, data.length)) };
+}
+
+export function voiceActivity(data: Float32Array, noiseFloor: number) {
+  const { peak, rms } = frameEnergy(data);
+  const threshold = Math.max(0.006, Math.min(0.018, noiseFloor * 2.5));
+  // A short click has much less energy across the full frame than speech.
+  const audible = peak >= 0.012 && rms >= threshold && rms >= peak * 0.075;
+  return { peak, rms, audible };
+}
+
 function downsample(input: Float32Array, from: number, to: number): Float32Array {
   if (to >= from) return input;
   const ratio = from / to;
@@ -210,20 +230,19 @@ export async function startRecording(options: RecorderOptions = {}): Promise<Rec
       }
       onPcm(pcm);
     }
-    let peak = 0;
-    for (let i = 0; i < data.length; i += 8) peak = Math.max(peak, Math.abs(data[i] ?? 0));
+    const { peak, rms, audible } = voiceActivity(data, noiseFloor);
     current = peak;
     onLevel?.(peak);
 
     const now = performance.now();
 
-    const threshold = Math.max(0.012, Math.min(0.03, noiseFloor * 1.8));
-    if (peak > threshold) {
+    if (audible) {
       if (!heardSpeech) onSpeech?.();
       heardSpeech = true;
       lastLoud = now;
     } else {
-      if (!heardSpeech) noiseFloor = noiseFloor * 0.9 + peak * 0.1;
+      // Ignore isolated spikes while adapting to the quiet background.
+      if (rms < 0.018) noiseFloor = noiseFloor * 0.9 + rms * 0.1;
       if (heardSpeech && now - lastLoud >= silenceMs) requestFinish();
     }
   };
