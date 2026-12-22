@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { isServerDemoEnabled } from "@/lib/demo-login-policy";
 
 /**
  * وضع الاختبار: كيتأكد بلي المستخدم التجريبي كاين بصح داخل Auth (عندو auth.uid()).
@@ -15,8 +16,10 @@ export const ensureDemoAuthUser = createServerFn({ method: "POST" })
     role: data?.role === "driver" ? ("driver" as const) : ("shipper" as const),
   }))
   .handler(async ({ data }) => {
-    const demoEnabled =
-      process.env["NODE_ENV"] !== "production" && process.env["DEMO_LOGIN_ENABLED"] !== "false";
+    const demoEnabled = isServerDemoEnabled({
+      NODE_ENV: process.env["NODE_ENV"],
+      DEMO_LOGIN_ENABLED: process.env["DEMO_LOGIN_ENABLED"],
+    });
     if (!demoEnabled) throw new Error("Demo login is disabled");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
