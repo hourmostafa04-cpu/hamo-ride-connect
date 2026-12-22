@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { playSfx } from "@/lib/sfx";
 import { useHamoula, type Bid } from "@/lib/hamoula-store";
@@ -17,9 +17,10 @@ function stamp(b: Bid) {
  * the live trip screen.
  */
 export function BidNotifications() {
-  const { myBids, profile, ready } = useHamoula();
+  const { myBids, profile, ready, openTrip } = useHamoula();
   const fr = useAppLanguage() === "fr";
   const navigate = useNavigate();
+  const path = useRouterState({ select: (s) => s.location.pathname });
   const seen = useRef<Map<string, string> | null>(null);
   const prefs = useNotifPrefs();
 
@@ -48,7 +49,11 @@ export function BidNotifications() {
           description: fr ? `${b.price} MAD · allez au point de chargement` : `${b.price} درهم · سير دابا لنقطة التحميل`,
           duration: 6000,
         });
-        if (profile.role === "driver") navigate({ to: "/tracking" });
+        if (profile.role === "driver" && path === "/driver") {
+          // نفتحو الرحلة المقبولة بالضبط — ماشي آخر رحلة قديمة.
+          openTrip(b.loadId);
+          navigate({ to: "/tracking" });
+        }
       } else if (b.status === "declined") {
         if (!prefs.bidAnswers) continue;
         playSfx("error");
@@ -67,7 +72,7 @@ export function BidNotifications() {
         });
       }
     }
-  }, [myBids, profile.role, ready, navigate, prefs.bidAnswers, prefs.voiceReplies, fr]);
+  }, [myBids, profile.role, ready, navigate, openTrip, path, prefs.bidAnswers, prefs.voiceReplies, fr]);
 
   return null;
 }

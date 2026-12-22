@@ -14,6 +14,7 @@ import {
 } from "@/lib/voice-fill";
 
 import { formatMoroccanPhone, strictSpokenPhone } from "@/lib/moroccan-phone";
+import { pendingAfterManualPhoneEdit } from "@/lib/voice-session";
 import { useHamoula, type RoleId } from "@/lib/hamoula-store";
 import {
   capacityOptions,
@@ -295,6 +296,12 @@ export function RegisterScreen({ onDone }: { onDone: (role: RoleId) => void }) {
   const processing = dictation.state === "processing";
 
   const stopVoice = () => dictation.stop();
+  /** Hard cancel: stops the mic and drops any in-flight transcription. */
+  const cancelVoice = () => {
+    dictation.cancel();
+    setListening(null);
+    setLiveDigits("");
+  };
 
   const startVoice = (field: VoiceField) => {
     if (listening) {
@@ -877,6 +884,10 @@ export function RegisterScreen({ onDone }: { onDone: (role: RoleId) => void }) {
             aria-label={t("رقم الهاتف", "Numéro de téléphone")}
             value={phone}
             onChange={(e) => {
+              // Manual typing always wins over voice: stop any take, drop late
+              // results and the stale phone review so the typed number is used.
+              if (listening === "phone") cancelVoice();
+              setPending((p) => pendingAfterManualPhoneEdit(p));
               setPhone(e.target.value);
               setPhoneTouched(true);
             }}
@@ -888,7 +899,9 @@ export function RegisterScreen({ onDone }: { onDone: (role: RoleId) => void }) {
             active={listening === "phone"}
             busy={listening === "phone" && processing}
             settling={listening === "phone" && silenceSoon}
-            onClick={() => (listening === "phone" ? stopVoice() : startVoice("phone"))}
+            onClick={() =>
+              listening === "phone" ? (processing ? cancelVoice() : stopVoice()) : startVoice("phone")
+            }
             label={t("قول رقم التيليفون", "Dites le numéro de téléphone")}
             stopLabel={t("توقيف التسجيل", "Arrêter l'enregistrement")}
           />

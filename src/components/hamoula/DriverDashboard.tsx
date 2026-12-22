@@ -7,16 +7,31 @@ import {
   Navigation,
   Mic,
   Package,
+  Boxes,
+  Building2,
+  Carrot,
+  Sofa,
   Check,
   Banknote,
   RefreshCw,
   Route as RouteIcon,
+  Save,
+  SlidersHorizontal,
+  Truck,
+  Volume2,
   Weight,
   X,
 } from "lucide-react";
 import { PhoneFrame, AppHeader, LiveBadge } from "@/components/hamoula/PhoneFrame";
 import { ResumeWhereYouLeft } from "@/components/hamoula/ResumeWhereYouLeft";
-import { VoiceBanner, VoiceNotePlayer, VoiceRecorderSheet } from "@/components/hamoula/Voice";
+import {
+  VoiceBanner,
+  VoiceNotePlayer,
+  VoiceRecorderSheet,
+  speak,
+  stopSpeaking,
+} from "@/components/hamoula/Voice";
+import { Button } from "@/components/ui/button";
 import { findTruck, driverVoiceReplies, capacityKg } from "@/lib/hamoula-data";
 import { useHamoula, type Load } from "@/lib/hamoula-store";
 import { GpsChip } from "@/components/hamoula/GpsChip";
@@ -26,38 +41,21 @@ import { distanceFilters, distanceLabel, kmText } from "@/lib/hamoula-location";
 import { HUB_CHIPS } from "@/lib/hamoula-cities";
 import { useAppLanguage } from "@/lib/app-language";
 
-
 const AVAIL_KEY = "hamoula-driver-available";
 const CITY_KEY = "hamoula-driver-city";
+const PREFS_KEY = "hamoula-driver-preferences";
 
-type TruckSize = "small" | "medium" | "large";
-
-const truckSizeChips: Array<{ id: TruckSize | "all"; ar: string; fr: string }> = [
-  { id: "all", ar: "كل الشاحنات", fr: "Tous les camions" },
-  { id: "small", ar: "صغيرة (1-2 طن)", fr: "Petits (1-2 t)" },
-  { id: "medium", ar: "متوسطة (3-7 طن)", fr: "Moyens (3-7 t)" },
-  { id: "large", ar: "كبيرة (+8 طن)", fr: "Grands (+8 t)" },
+const cargoChips = [
+  { id: "", label: "الكل", fr: "Tout", icon: Boxes },
+  { id: "أثاث", label: "أثاث", fr: "Meubles", icon: Sofa },
+  { id: "مواد بناء", label: "مواد بناء", fr: "Matériaux", icon: Building2 },
+  { id: "خضر", label: "خضر", fr: "Légumes", icon: Carrot },
+  { id: "قطع غيار", label: "قطع غيار", fr: "Pièces détachées", icon: Truck },
+  { id: "بضاعة", label: "بضاعة", fr: "Marchandise", icon: Package },
 ];
-
-const cargoChips: Array<{ ar: string; fr: string }> = [
-  { ar: "أثاث", fr: "Meubles" },
-  { ar: "مواد بناء", fr: "Matériaux" },
-  { ar: "خضر", fr: "Légumes" },
-  { ar: "قطع غيار", fr: "Pièces détachées" },
-  { ar: "بضاعة", fr: "Marchandise" },
-];
-
-/** Maps any stored truck id (small/medium/large/heavy/semi-…) to a size bucket. */
-function truckSize(id: string): TruckSize {
-  const v = id.toLowerCase();
-  if (v.includes("small") || v.includes("نفعية")) return "small";
-  if (v.includes("medium") || v.includes("متوسط")) return "medium";
-  return "large";
-}
 export function DriverDashboard() {
-  const lang = useAppLanguage();
-  const fr = lang === "fr";
-  const t = (ar: string, frText: string) => (fr ? frText : ar);
+  const fr = useAppLanguage() === "fr";
+  const t = (ar: string, french: string) => (fr ? french : ar);
   const {
     loads,
     myBids,
@@ -79,13 +77,28 @@ export function DriverDashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [available, setAvailable] = useState(true);
   const [city, setCity] = useState<string>("");
-  const [truckFilter, setTruckFilter] = useState<TruckSize | "all">("all");
   const [cargoQuery, setCargoQuery] = useState("");
+  const [preferencesSaved, setPreferencesSaved] = useState(false);
 
   useEffect(() => {
     // The account's stored availability wins; the local key is only a fallback.
     setAvailable(account?.available ?? localStorage.getItem(AVAIL_KEY) !== "0");
-    setCity(localStorage.getItem(CITY_KEY) ?? "");
+    const savedCity = localStorage.getItem(CITY_KEY) ?? "";
+    setCity(savedCity);
+    try {
+      const saved = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") as {
+        distance?: string;
+        cargo?: string;
+      };
+      if (saved.distance) setFilter(saved.distance);
+      if (typeof saved.cargo === "string") {
+        setCargoQuery(
+          cargoChips.find((c) => c.id === saved.cargo || c.fr === saved.cargo)?.id ?? saved.cargo,
+        );
+      }
+    } catch {
+      // Ignore old or incomplete saved preferences.
+    }
   }, []);
 
   // Start (and keep) the GPS watch so the list re-sorts whenever the position changes.
@@ -93,10 +106,7 @@ export function DriverDashboard() {
     if (geoStatus === "idle") requestLocation();
   }, [geoStatus, requestLocation]);
 
-  const cityPoint = useMemo(
-    () => HUB_CHIPS.find((c) => c.label === city)?.point ?? null,
-    [city],
-  );
+  const cityPoint = useMemo(() => HUB_CHIPS.find((c) => c.label === city)?.point ?? null, [city]);
   const base: LatLng | null = cityPoint ?? myLocation;
 
   // Re-sorts automatically on every new GPS fix; falls back to a stable
@@ -105,14 +115,10 @@ export function DriverDashboard() {
   const myMaxKg = capacityKg(account?.truckTons);
 
   /** بيانات ناقصة: طلب قديم بثمن 0 أو بلا مدن — ما كيتعرضش كطلب عادي. */
-  const isIncomplete = (l: Load) =>
-    !l.pickup?.trim() || !l.destination?.trim() || !(l.price > 0);
+  const isIncomplete = (l: Load) => !l.pickup?.trim() || !l.destination?.trim() || !(l.price > 0);
 
   const openLoads = useMemo(() => loads.filter((l) => l.status === "open"), [loads]);
-  const incompleteCount = useMemo(
-    () => openLoads.filter(isIncomplete).length,
-    [openLoads],
-  );
+  const incompleteCount = useMemo(() => openLoads.filter(isIncomplete).length, [openLoads]);
 
   const withDistance = useMemo(() => {
     const open = openLoads.filter((l) => !isIncomplete(l));
@@ -132,290 +138,344 @@ export function DriverDashboard() {
   }, [openLoads, base?.lat, base?.lng, myMaxKg]);
   const max = distanceFilters.find((f) => f.id === filter)?.max ?? Infinity;
   const q = cargoQuery.trim();
+  const selectedCargo = cargoChips.find((c) => c.id === q);
   const visible = withDistance.filter(
     (x) =>
+      x.fits &&
       (x.km === null || x.km <= max) &&
-      (truckFilter === "all" || truckSize(x.load.truck) === truckFilter) &&
-      (q === "" || `${x.load.cargo} ${x.load.pickup} ${x.load.destination}`.includes(q)),
+      (q === "" ||
+        [q, selectedCargo?.fr].some(
+          (term) =>
+            term &&
+            `${x.load.cargo} ${x.load.pickup} ${x.load.destination}`
+              .toLocaleLowerCase()
+              .includes(term.toLocaleLowerCase()),
+        )),
   );
   const myOpenBids = myBids.length;
-
 
   return (
     <div className="mol-brand">
       <PhoneFrame>
-      <AppHeader title={fr ? "Tableau chauffeur" : "لوحة صاحب الشاحنة"} subtitle={profile.name} showBack backTo="/">
-        <GpsChip />
-      </AppHeader>
-      <ResumeWhereYouLeft />
-      <div className="flex-1 space-y-4 px-5 py-5">
-        <section className="space-y-3 rounded-3xl border-2 border-border bg-card p-4 shadow-soft">
-          <button
-            type="button"
-            onClick={() => {
-              const next = !available;
-              setAvailable(next);
-              localStorage.setItem(AVAIL_KEY, next ? "1" : "0");
-              updateAccount({ available: next });
-              playSfx("tap");
-              toast(next ? t("راك متاح للعمل 🟢", "Vous êtes disponible 🟢") : t("راك غير متاح 🔴", "Vous êtes indisponible 🔴"));
-            }}
-            className={`flex w-full items-center justify-between rounded-2xl border-2 px-4 py-3 text-base font-extrabold ${
-              available
-                ? "border-primary bg-primary-soft text-accent-foreground"
-                : "border-border bg-secondary text-muted-foreground"
-            }`}
-          >
-            <span>{available ? t("متاح للعمل 🟢", "Disponible 🟢") : t("غير متاح 🔴", "Indisponible 🔴")}</span>
-            <span
-              className={`flex h-7 w-12 items-center rounded-full p-1 transition-colors ${
-                available ? "justify-end bg-primary" : "justify-start bg-muted-foreground/40"
-              }`}
-            >
-              <span className="size-5 rounded-full bg-card" />
-            </span>
-          </button>
-
-          <div>
-            <div className="mb-2 text-sm font-bold">{t("المدينة ديالك دابا", "Votre ville actuelle")}</div>
-            <div className="scroll-row -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-              <CityChip
-                label={t("موقعي (GPS)", "Ma position (GPS)")}
-                active={city === ""}
-                onClick={() => {
-                  setCity("");
-                  localStorage.setItem(CITY_KEY, "");
-                }}
-              />
-              {HUB_CHIPS.map((c) => (
-                <CityChip
-                  key={c.label}
-                  label={c.label}
-                  active={city === c.label}
-                  onClick={() => {
-                    setCity(c.label);
-                    localStorage.setItem(CITY_KEY, c.label);
-                  }}
-                />
-              ))}
+        <AppHeader
+          title={t("لوحة صاحب الشاحنة", "Tableau chauffeur")}
+          subtitle={profile.name}
+          showBack
+          backTo="/"
+        >
+          <GpsChip />
+        </AppHeader>
+        <ResumeWhereYouLeft />
+        <div className="flex-1 space-y-4 px-5 py-5">
+          <section className="space-y-5 rounded-3xl border-2 border-border bg-card p-4 shadow-soft">
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl bg-secondary px-4 py-3">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
+                <Truck className="size-7" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold">
+                  {t("طلبات مناسبة للشاحنة ديالك", "Demandes adaptées à votre camion")}
+                </p>
+                <p className="truncate text-xs font-bold text-muted-foreground">
+                  {account?.truckType ||
+                    account?.truckTons ||
+                    t("الشاحنة المسجلة فالحساب", "Camion enregistré")}
+                </p>
+              </div>
             </div>
-          </div>
-        </section>
-
-        <VoiceBanner
-          message={t(
-            "سمع الطلب الصوتي، وجاوب بضغطة وحدة: قبول الثمن ولا عرض مضاد",
-            "Écoutez la demande vocale et répondez en un clic : accepter le prix ou proposer une contre-offre",
-          )}
-        />
-
-        <div className="flex items-center justify-between rounded-2xl bg-primary-soft px-4 py-3">
-          <span className="text-sm font-bold text-accent-foreground">
-            {boardLoading
-              ? t("كنجيبو الطلبات…", "Chargement des demandes…")
-              : fr
-                ? `${visible.length} demande(s) proche(s)`
-                : `${visible.length} طلب قريب منك`}
-          </span>
-          <LiveBadge label={t("مباشر", "En direct")} />
-        </div>
-
-        {boardLoading && (
-          <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border px-4 py-3 text-sm font-bold text-muted-foreground">
-            <RefreshCw className="size-4 animate-spin" />
-            {t("كنحدثو لائحة الطلبات…", "Mise à jour de la liste des demandes…")}
-          </div>
-        )}
-
-        {boardError && !boardLoading && (
-          <div className="space-y-2 rounded-2xl border-2 border-destructive bg-destructive/10 px-4 py-3 text-sm font-extrabold text-destructive">
-            <p>{boardError}</p>
             <button
-              type="button"
-              onClick={() => void refreshBoard().catch(() => {})}
-              className="min-h-10 w-full rounded-xl border-2 border-destructive px-4 text-sm font-extrabold"
-            >
-              {t("عاود المحاولة", "Réessayer")}
-            </button>
-          </div>
-        )}
-
-        {incompleteCount > 0 && (
-          <div className="rounded-2xl border-2 border-dashed border-border px-4 py-3 text-center text-xs font-bold text-muted-foreground">
-            {fr
-              ? `${incompleteCount} demande(s) avec données incomplètes (ville manquante ou prix à 0) — masquée(s) jusqu'à correction`
-              : `${incompleteCount} طلب فيه بيانات ناقصة (بلا مدن ولا بثمن 0) — مخبّي حتى يتصحح`}
-          </div>
-        )}
-
-        {!available && (
-          <div className="rounded-2xl border-2 border-dashed border-border px-4 py-3 text-center text-xs font-bold text-muted-foreground">
-            {t("راك غير متاح — الطلبات كتبان ولكن ما غاديش توصلك إشعارات جديدة", "Vous êtes indisponible — les demandes restent visibles mais vous ne recevrez pas de nouvelles notifications")}
-          </div>
-        )}
-
-        <div className="scroll-row -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          {distanceFilters.map((f) => (
-            <button
-              key={f.id}
-              onClick={() => setFilter(f.id)}
-              className={`shrink-0 rounded-full border-2 px-4 py-2 text-sm font-bold ${
-                filter === f.id
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-muted-foreground"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="scroll-row -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          {truckSizeChips.map((t) => (
-            <button
-              key={t.id}
               type="button"
               onClick={() => {
-                setTruckFilter(t.id);
+                const next = !available;
+                setAvailable(next);
+                setPreferencesSaved(false);
                 playSfx("tap");
               }}
-              aria-pressed={truckFilter === t.id}
-              className={`shrink-0 rounded-full border-2 px-4 py-2 text-sm font-bold ${
-                truckFilter === t.id
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-muted-foreground"
+              className={`flex min-h-16 w-full items-center justify-between rounded-2xl border-2 px-4 py-3 text-lg font-extrabold ${
+                available
+                  ? "border-primary bg-primary-soft text-accent-foreground"
+                  : "border-border bg-secondary text-muted-foreground"
               }`}
             >
-              {fr ? t.fr : t.ar}
+              <span>
+                {available
+                  ? t("متاح للعمل 🟢", "Disponible 🟢")
+                  : t("غير متاح 🔴", "Indisponible 🔴")}
+              </span>
+              <span
+                className={`flex h-7 w-12 items-center rounded-full p-1 transition-colors ${
+                  available ? "justify-end bg-primary" : "justify-start bg-muted-foreground/40"
+                }`}
+              >
+                <span className="size-5 rounded-full bg-card" />
+              </span>
             </button>
-          ))}
-        </div>
 
-        <div className="space-y-2">
-          <div className="flex items-center gap-3 rounded-2xl border-2 border-border bg-card px-4 py-3 focus-within:border-primary">
-            <Package className="size-5 text-primary" />
-            <input
-              value={cargoQuery}
-              onChange={(e) => setCargoQuery(e.target.value)}
-              placeholder={t("نوع الحمولة (أثاث، مواد بناء…)", "Type de cargaison (meubles, matériaux…)")}
-              className="w-full bg-transparent text-base font-bold outline-none placeholder:font-semibold placeholder:text-muted-foreground"
-            />
-            {cargoQuery && (
-              <button type="button" onClick={() => setCargoQuery("")} aria-label={t("مسح البحث", "Effacer la recherche")}>
-                <X className="size-5 text-muted-foreground" />
-              </button>
+            <div>
+              <div className="mb-2 flex items-center gap-2 text-base font-extrabold">
+                <MapPin className="size-5 text-primary" />
+                {t("المدينة ديالك دابا", "Votre ville actuelle")}
+              </div>
+              <div className="scroll-row -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                <CityChip
+                  label={t("موقعي (GPS)", "Ma position (GPS)")}
+                  active={city === ""}
+                  onClick={() => {
+                    setCity("");
+                    setPreferencesSaved(false);
+                  }}
+                />
+                {HUB_CHIPS.map((c) => (
+                  <CityChip
+                    key={c.label}
+                    label={c.label}
+                    active={city === c.label}
+                    onClick={() => {
+                      setCity(c.label);
+                      setPreferencesSaved(false);
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-2 flex items-center gap-2 text-base font-extrabold">
+                <SlidersHorizontal className="size-5 text-primary" />
+                {t("شحال من كيلومتر؟", "Quel rayon de recherche ?")}
+              </div>
+              <div className="scroll-row -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                {distanceFilters.map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => {
+                      setFilter(f.id);
+                      setPreferencesSaved(false);
+                    }}
+                    className={`min-h-12 shrink-0 rounded-2xl border-2 px-5 text-base font-extrabold ${
+                      filter === f.id
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-card text-muted-foreground"
+                    }`}
+                  >
+                    {fr ? (f.id === "all" ? "Tout" : `Moins de ${f.max} km`) : f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-2 flex items-center gap-2 text-base font-extrabold">
+                <Package className="size-5 text-primary" />
+                {t("نوع الحمولة", "Type de chargement")}
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {cargoChips.map((cargo) => {
+                  const Icon = cargo.icon;
+                  const active = cargoQuery === cargo.id;
+                  return (
+                    <button
+                      key={fr ? cargo.fr : cargo.label}
+                      type="button"
+                      onClick={() => {
+                        setCargoQuery(cargo.id);
+                        setPreferencesSaved(false);
+                        playSfx("tap");
+                      }}
+                      aria-pressed={active}
+                      className={`flex min-h-16 items-center justify-center gap-2 rounded-2xl border-2 px-3 text-base font-extrabold ${
+                        active
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-secondary text-foreground"
+                      }`}
+                    >
+                      <Icon className="size-6 shrink-0" />
+                      {fr ? cargo.fr : cargo.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              onClick={() => {
+                localStorage.setItem(AVAIL_KEY, available ? "1" : "0");
+                localStorage.setItem(CITY_KEY, city);
+                localStorage.setItem(
+                  PREFS_KEY,
+                  JSON.stringify({ distance: filter, cargo: cargoQuery }),
+                );
+                updateAccount({ available });
+                setPreferencesSaved(true);
+                playSfx("success");
+                toast.success(t("تحفظات التفضيلات ديالك", "Préférences enregistrées"), {
+                  description: city || t("الموقع ديالك عبر GPS", "Votre position GPS"),
+                });
+              }}
+              className="min-h-16 w-full rounded-2xl text-lg font-extrabold shadow-soft [&_svg]:size-7"
+            >
+              {preferencesSaved ? <Check /> : <Save />}
+              {preferencesSaved
+                ? t("تحفظات بنجاح", "Enregistrées")
+                : t("حفظ التفضيلات", "Enregistrer les préférences")}
+            </Button>
+          </section>
+
+          <VoiceBanner
+            message={t(
+              "سمع الطلب الصوتي، وجاوب بضغطة وحدة: قبول الثمن ولا عرض مضاد",
+              "Écoutez la demande et répondez en un clic : prix accepté ou contre-offre",
             )}
+          />
+
+          <div className="flex items-center justify-between rounded-2xl bg-primary-soft px-4 py-3">
+            <span className="text-sm font-bold text-accent-foreground">
+              {boardLoading
+                ? t("كنجيبو الطلبات…", "Chargement des demandes…")
+                : fr
+                  ? `${visible.length} demande(s) à proximité`
+                  : `${visible.length} طلب قريب منك`}
+            </span>
+            <LiveBadge label={t("مباشر", "En direct")} />
           </div>
-          <div className="scroll-row -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-            {cargoChips.map((c) => {
-              const label = fr ? c.fr : c.ar;
-              const active = cargoQuery === label;
-              return (
-                <button
-                  key={c.ar}
-                  type="button"
-                  onClick={() => setCargoQuery(active ? "" : label)}
-                  aria-pressed={active}
-                  className={`shrink-0 rounded-full border-2 px-4 py-1.5 text-xs font-bold ${
-                    active
-                      ? "border-primary bg-primary-soft text-accent-foreground"
-                      : "border-border bg-card text-muted-foreground"
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
 
-        <Link
-          to="/my-bids"
-          className="flex min-h-12 items-center justify-between rounded-2xl border-2 border-primary bg-primary-soft px-4 text-base font-extrabold text-accent-foreground active:scale-95"
-        >
-          <span>{t("سجل العروض ديالي", "Historique de mes offres")}</span>
-          <span className="rounded-full bg-primary px-3 py-1 text-sm text-primary-foreground">
-            {myOpenBids}
-          </span>
-        </Link>
+          {boardLoading && (
+            <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border px-4 py-3 text-sm font-bold text-muted-foreground">
+              <RefreshCw className="size-4 animate-spin" />
+              {t("كنحدثو لائحة الطلبات…", "Actualisation des demandes…")}
+            </div>
+          )}
 
-        <Link
-          to="/my-trips"
-          className="flex min-h-12 items-center justify-between rounded-2xl border-2 border-border bg-card px-4 text-base font-extrabold text-foreground active:scale-95"
-        >
-          <span>{t("رحلاتي", "Mes trajets")}</span>
-          <span className="text-sm font-bold text-primary">{t("شوف السجل", "Voir l'historique")}</span>
-        </Link>
-
-
-
-        {!base && (
-          <div className="rounded-2xl border-2 border-dashed border-border px-4 py-3 text-center text-xs font-bold text-muted-foreground">
-            {geoStatus === "denied"
-              ? t("الموقع مغلق — فعّل GPS ولا اختار المدينة ديالك باش نحسبو المسافة", "Position désactivée — activez le GPS ou choisissez votre ville pour calculer la distance")
-              : t("كنحددو موقعك باش نرتبو الطلبات من الأقرب ليك", "Nous localisons votre position pour trier les demandes par proximité")}
-          </div>
-        )}
-
-        {visible.length === 0 && !boardLoading && !boardError && (
-          <div className="rounded-2xl border-2 border-dashed border-border p-8 text-center">
-            <Package className="mx-auto size-10 text-muted-foreground" />
-            <p className="mt-3 text-sm font-bold text-muted-foreground">
-              {t("لا توجد طلبات حالياً. حيد للحساب ديال مول السلعة وسير طلب باش تشوف كيفاش كيوصل.", "Aucune demande pour le moment. Passez au compte expéditeur et créez une demande pour voir le flux complet.")}
-            </p>
-            <div className="mt-5 flex flex-col gap-3">
+          {boardError && !boardLoading && (
+            <div className="space-y-2 rounded-2xl border-2 border-destructive bg-destructive/10 px-4 py-3 text-sm font-extrabold text-destructive">
+              <p>{boardError}</p>
               <button
                 type="button"
-                disabled={refreshing}
-                onClick={async () => {
-                  setRefreshing(true);
-                  playSfx("tap");
-                  try {
-                    await refreshBoard();
-                    toast(t("تحديث الطلبات", "Mise à jour des demandes"), { description: t("تم تحديث قائمة الطلبات", "La liste des demandes a été mise à jour") });
-                  } catch (e) {
-                    toast.error(t("ما قدرناش نحدثو الطلبات", "Impossible de mettre à jour les demandes"), {
-                      description: e instanceof Error ? e.message : t("شوف الاتصال بالإنترنت", "Vérifiez votre connexion Internet"),
-                    });
-                  } finally {
-                    setRefreshing(false);
-                  }
-                }}
-                className="flex min-h-11 items-center justify-center gap-2 rounded-xl border-2 border-border bg-card px-5 py-3 text-base font-bold text-foreground transition-colors hover:bg-secondary active:scale-95 disabled:opacity-60"
+                onClick={() => void refreshBoard().catch(() => {})}
+                className="min-h-10 w-full rounded-xl border-2 border-destructive px-4 text-sm font-extrabold"
               >
-                <RefreshCw className={`size-5 ${refreshing ? "animate-spin" : ""}`} />
-                {t("تحديث الطلبات", "Mettre à jour les demandes")}
+                {t("عاود المحاولة", "Réessayer")}
               </button>
             </div>
-          </div>
-        )}
+          )}
 
-        {visible.map(({ load: l, km, fits }) => (
-          <LoadCard
-            key={l.id}
-            load={l}
-            km={km}
-            fits={fits}
-            myBid={myBidFor(l.id)}
-            onBid={(price, kind, voiceNote) => {
-              void addBid({ loadId: l.id, price, kind, voiceNote }).catch((e) => {
-                toast.error(t("تعذر تسجيل العرض", "Impossible d'enregistrer l'offre"), {
-                  description: e instanceof Error ? e.message : t("عاود المحاولة", "Réessayez"),
+          {incompleteCount > 0 && (
+            <div className="rounded-2xl border-2 border-dashed border-border px-4 py-3 text-center text-xs font-bold text-muted-foreground">
+              {fr
+                ? `${incompleteCount} demande(s) incomplète(s) — masquée(s) jusqu’à correction`
+                : `${incompleteCount} طلب فيه بيانات ناقصة (بلا مدن ولا بثمن 0) — مخبّي حتى يتصحح`}
+            </div>
+          )}
+
+          {!available && (
+            <div className="rounded-2xl border-2 border-dashed border-border px-4 py-3 text-center text-xs font-bold text-muted-foreground">
+              {t(
+                "راك غير متاح — الطلبات كتبان ولكن ما غاديش توصلك إشعارات جديدة",
+                "Vous êtes indisponible — les demandes restent visibles, sans nouvelles notifications",
+              )}
+            </div>
+          )}
+
+          <Link
+            to="/my-bids"
+            className="flex min-h-12 items-center justify-between rounded-2xl border-2 border-primary bg-primary-soft px-4 text-base font-extrabold text-accent-foreground active:scale-95"
+          >
+            <span>{t("سجل العروض ديالي", "Historique de mes offres")}</span>
+            <span className="rounded-full bg-primary px-3 py-1 text-sm text-primary-foreground">
+              {myOpenBids}
+            </span>
+          </Link>
+
+          <Link
+            to="/my-trips"
+            className="flex min-h-12 items-center justify-between rounded-2xl border-2 border-border bg-card px-4 text-base font-extrabold text-foreground active:scale-95"
+          >
+            <span>{t("رحلاتي", "Mes trajets")}</span>
+            <span className="text-sm font-bold text-primary">
+              {t("شوف السجل", "Voir l’historique")}
+            </span>
+          </Link>
+
+          {!base && (
+            <div className="rounded-2xl border-2 border-dashed border-border px-4 py-3 text-center text-xs font-bold text-muted-foreground">
+              {geoStatus === "denied"
+                ? t(
+                    "الموقع مغلق — فعّل GPS ولا اختار المدينة ديالك باش نحسبو المسافة",
+                    "Localisation désactivée — activez le GPS ou choisissez votre ville",
+                  )
+                : t(
+                    "كنحددو موقعك باش نرتبو الطلبات من الأقرب ليك",
+                    "Localisation en cours pour trier les demandes à proximité",
+                  )}
+            </div>
+          )}
+
+          {visible.length === 0 && !boardLoading && !boardError && (
+            <div className="rounded-2xl border-2 border-dashed border-border p-8 text-center">
+              <Package className="mx-auto size-10 text-muted-foreground" />
+              <p className="mt-3 text-sm font-bold text-muted-foreground">
+                {t(
+                  "لا توجد طلبات حالياً. حيد للحساب ديال مول السلعة وسير طلب باش تشوف كيفاش كيوصل.",
+                  "Aucune demande pour le moment.",
+                )}
+              </p>
+              <div className="mt-5 flex flex-col gap-3">
+                <button
+                  type="button"
+                  disabled={refreshing}
+                  onClick={async () => {
+                    setRefreshing(true);
+                    playSfx("tap");
+                    try {
+                      await refreshBoard();
+                      toast(t("تحديث الطلبات", "Actualiser les demandes"), {
+                        description: t("تم تحديث قائمة الطلبات", "Liste actualisée"),
+                      });
+                    } catch (e) {
+                      toast.error(
+                        t("ما قدرناش نحدثو الطلبات", "Impossible d’actualiser les demandes"),
+                        {
+                          description:
+                            e instanceof Error
+                              ? e.message
+                              : t("شوف الاتصال بالإنترنت", "Vérifiez votre connexion Internet"),
+                        },
+                      );
+                    } finally {
+                      setRefreshing(false);
+                    }
+                  }}
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-xl border-2 border-border bg-card px-5 py-3 text-base font-bold text-foreground transition-colors hover:bg-secondary active:scale-95 disabled:opacity-60"
+                >
+                  <RefreshCw className={`size-5 ${refreshing ? "animate-spin" : ""}`} />
+                  {t("تحديث الطلبات", "Actualiser les demandes")}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {visible.map(({ load: l, km, fits }) => (
+            <LoadCard
+              key={l.id}
+              load={l}
+              km={km}
+              fits={fits}
+              myBid={myBidFor(l.id)}
+              onBid={(price, kind, voiceNote) => {
+                addBid({ loadId: l.id, price, kind, voiceNote });
+                updateRequest({
+                  pickup: l.pickup,
+                  destination: l.destination,
+                  pickupPoint: l.pickupPoint,
+                  destinationPoint: l.destinationPoint,
+                  truck: l.truck,
                 });
-              });
-              updateRequest({
-                pickup: l.pickup,
-                destination: l.destination,
-                pickupPoint: l.pickupPoint,
-                destinationPoint: l.destinationPoint,
-                truck: l.truck,
-              });
-            }}
-          />
-        ))}
-
-      </div>
-    </PhoneFrame>
+              }}
+            />
+          ))}
+        </div>
+      </PhoneFrame>
     </div>
   );
 }
@@ -462,17 +522,32 @@ function LoadCard({
     voiceNote: { duration: number; transcript: string } | null,
   ) => void;
 }) {
-  const navigate = useNavigate();
   const fr = useAppLanguage() === "fr";
-  const t = (ar: string, frText: string) => (fr ? frText : ar);
+  const t = (ar: string, french: string) => (fr ? french : ar);
+  const navigate = useNavigate();
   const [counter, setCounter] = useState(String(load.price + 100));
   const [sheet, setSheet] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [listening, setListening] = useState(false);
   /** منع الضغط المتكرر: عرض واحد فقط لكل ضغطة. */
   const [sending, setSending] = useState(false);
   const truck = findTruck(load.truck);
   const truckLabel = truck.label;
   const tripKm = roadDistanceKm(load.pickupPoint, load.destinationPoint);
+  const spokenSummary = `طلب من ${load.pickup} إلى ${load.destination}. الحمولة ${load.cargo || "بضاعة"}. الثمن المقترح ${load.price} درهم.`;
+
+  useEffect(() => () => stopSpeaking(), []);
+
+  const sendCounter = (extra: number) => {
+    if (sending) return;
+    const price = load.price + extra;
+    setSending(true);
+    onBid(price, "counter", null);
+    playSfx("send");
+    toast.success(t("تبعت العرض المضاد", "Contre-offre envoyée"), {
+      description: fr ? `${price} MAD` : `${price} درهم`,
+    });
+  };
 
   return (
     <article className="space-y-4 rounded-3xl border-2 border-primary bg-card p-4 shadow-soft">
@@ -483,7 +558,9 @@ function LoadCard({
         </div>
         <div className="text-left">
           <div className="text-2xl font-extrabold text-primary">{load.price}</div>
-          <div className="text-[11px] font-bold text-muted-foreground">{t("درهم مقترح", "MAD proposé")}</div>
+          <div className="text-[11px] font-bold text-muted-foreground">
+            {t("درهم مقترح", "MAD proposés")}
+          </div>
         </div>
       </div>
 
@@ -491,7 +568,7 @@ function LoadCard({
         {km !== null && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 text-xs font-extrabold text-accent-foreground">
             <MapPin className="size-3.5" />
-            {distanceLabel(km)}
+            {fr ? `À ${kmText(km)} km` : distanceLabel(km)}
           </span>
         )}
         <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-extrabold text-muted-foreground">
@@ -516,9 +593,28 @@ function LoadCard({
         </div>
       </div>
 
+      <Button
+        type="button"
+        onClick={() => {
+          if (listening) {
+            stopSpeaking();
+            setListening(false);
+            return;
+          }
+          setListening(true);
+          speak(load.voiceNote?.transcript || spokenSummary, () => setListening(false));
+        }}
+        className="min-h-16 w-full rounded-2xl bg-accent text-lg font-extrabold text-accent-foreground shadow-none hover:bg-accent/90 [&_svg]:size-8"
+      >
+        <Volume2 />
+        {listening
+          ? t("حبس الصوت", "Arrêter l’audio")
+          : t("سمع تفاصيل الطلب", "Écouter la demande")}
+      </Button>
+
       {load.voiceNote && (
         <VoiceNotePlayer
-          title={t("الطلب الصوتي ديال مول السلعة", "Demande vocale de l'expéditeur")}
+          title={t("الطلب الصوتي ديال مول السلعة", "Demande vocale de l’expéditeur")}
           duration={load.voiceNote.duration}
           transcript={load.voiceNote.transcript}
           audioUrl={load.voiceNote.audioUrl}
@@ -533,23 +629,15 @@ function LoadCard({
         compact
       />
 
-      {!fits && (
-        <div className="rounded-2xl border-2 border-destructive bg-destructive/10 px-4 py-3 text-sm font-extrabold text-destructive">
-          {fr
-            ? `Incompatible avec la charge — le poids ${load.capacity} dépasse la capacité de votre camion`
-            : `غير مناسب للحمولة — وزن البضاعة ${load.capacity} أكبر من حمولة الشاحنة ديالك`}
-        </div>
-      )}
-
       {!fits ? null : myBid ? (
         <div className="rounded-2xl bg-primary-soft px-4 py-3 text-sm font-bold text-accent-foreground">
           {fr
-            ? `Votre offre a été envoyée : ${myBid.price} MAD · en attente de la réponse de l'expéditeur`
+            ? `Offre envoyée : ${myBid.price} MAD · en attente de la réponse`
             : `تبعت العرض ديالك: ${myBid.price} درهم · كنتسناو جواب مول السلعة`}
         </div>
       ) : (
         <>
-          <button
+          <Button
             disabled={sending}
             aria-busy={sending}
             onClick={() => {
@@ -559,20 +647,34 @@ function LoadCard({
               playSfx("success");
               toast.success(t("قبلتي الثمن المقترح", "Prix proposé accepté"), {
                 description: fr
-                  ? `${load.price} MAD · redirection vers l'écran de suivi`
+                  ? `${load.price} MAD · redirection vers le suivi`
                   : `${load.price} درهم · كنوجهوك لشاشة تتبع الرحلة`,
               });
               setTimeout(() => navigate({ to: "/tracking" }), 700);
             }}
-            className="flex w-full items-center justify-center gap-3 rounded-2xl bg-primary py-4 text-lg font-extrabold text-primary-foreground active:opacity-90 disabled:opacity-60"
+            className="min-h-16 w-full rounded-2xl text-lg font-extrabold [&_svg]:size-7"
           >
             <Check className="size-7" />
             {sending
-              ? t("كنسيفطو العرض…", "Envoi de l'offre…")
-              : fr
-                ? `Accepter le prix proposé ${load.price} MAD`
-                : `قبول بالسعر المقترح ${load.price} درهم`}
-          </button>
+              ? t("كنسيفطو العرض…", "Envoi de l’offre…")
+              : t("قبول الثمن", "Accepter le prix")}
+          </Button>
+
+          <div className="grid grid-cols-2 gap-3">
+            {[50, 100].map((extra) => (
+              <Button
+                key={extra}
+                type="button"
+                variant="outline"
+                disabled={sending}
+                onClick={() => sendCounter(extra)}
+                className="min-h-16 rounded-2xl border-2 border-primary bg-primary-soft text-lg font-extrabold text-accent-foreground"
+              >
+                <Banknote />
+                {fr ? `+${extra} MAD` : `+${extra} درهم`}
+              </Button>
+            ))}
+          </div>
 
           <button
             onClick={() => {
@@ -597,7 +699,9 @@ function LoadCard({
             <div className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-0">
               <div className="w-full max-w-[430px] space-y-4 rounded-t-3xl bg-card p-5">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-lg font-extrabold">{t("عرض ثمن مضاد", "Contre-offre de prix")}</h4>
+                  <h4 className="text-lg font-extrabold">
+                    {t("عرض ثمن مضاد", "Contre-offre de prix")}
+                  </h4>
                   <button
                     onClick={() => setSheet(false)}
                     className="rounded-full border-2 border-border p-2"
@@ -616,16 +720,16 @@ function LoadCard({
                     onChange={(e) => setCounter(e.target.value.replace(/\D/g, ""))}
                     className="w-full bg-transparent text-3xl font-extrabold outline-none"
                   />
-                  <span className="text-sm font-bold text-muted-foreground">{fr ? "MAD" : "درهم"}</span>
+                  <span className="text-sm font-bold text-muted-foreground">
+                    {t("درهم", "MAD")}
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
                   {[100, 200, 500].map((step) => (
                     <button
                       key={step}
-                      onClick={() =>
-                        setCounter(String((Number(counter) || load.price) + step))
-                      }
+                      onClick={() => setCounter(String((Number(counter) || load.price) + step))}
                       className="min-h-14 rounded-2xl border-2 border-primary bg-primary-soft text-lg font-extrabold text-accent-foreground"
                     >
                       {fr ? `+${step} MAD` : `+${step} درهم`}
@@ -643,11 +747,15 @@ function LoadCard({
                     onBid(price, "counter", null);
                     setSheet(false);
                     playSfx("send");
-                    toast.success(t("تبعت العرض المضاد", "Contre-offre envoyée"), { description: fr ? `${price} MAD` : `${price} درهم` });
+                    toast.success(t("تبعت العرض المضاد", "Contre-offre envoyée"), {
+                      description: fr ? `${price} MAD` : `${price} درهم`,
+                    });
                   }}
                   className="w-full rounded-2xl bg-primary py-4 text-lg font-extrabold text-primary-foreground disabled:opacity-60"
                 >
-                  {sending ? t("كنسيفطو…", "Envoi…") : t("بعت العرض المضاد", "Envoyer la contre-offre")}
+                  {sending
+                    ? t("كنسيفطو…", "Envoi…")
+                    : t("بعت العرض المضاد", "Envoyer la contre-offre")}
                 </button>
               </div>
             </div>
@@ -656,15 +764,17 @@ function LoadCard({
           <VoiceRecorderSheet
             open={recording}
             onClose={() => setRecording(false)}
-            title={t("رسالة صوتية لمول السلعة", "Message vocal à l'expéditeur")}
-            hint={t("قول الثمن ديالك ووقت الوصول", "Indiquez votre prix et votre heure d'arrivée")}
+            title={t("رسالة صوتية لمول السلعة", "Message vocal à l’expéditeur")}
+            hint={t("قول الثمن ديالك ووقت الوصول", "Indiquez votre prix et votre heure d’arrivée")}
             transcript={driverVoiceReplies[1]!}
             onSend={(note) => {
               if (sending) return;
               setSending(true);
               setRecording(false);
               onBid(Number(counter) || load.price, "counter", note);
-              toast.success(t("تبعتات الرسالة الصوتية مع العرض", "Message vocal envoyé avec l'offre"));
+              toast.success(
+                t("تبعتات الرسالة الصوتية مع العرض", "Message vocal envoyé avec l’offre"),
+              );
             }}
           />
         </>

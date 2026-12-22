@@ -603,16 +603,36 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
   const [boardLoading, setBoardLoading] = useState(false);
   const [boardError, setBoardError] = useState<string | null>(null);
 
+  /** آخر حالة جات من القاعدة — ما نعاودوش نكتبوها (الطرف الآخر ما عندوش الحق). */
+  const serverStatusRef = useRef<{ loadId: string; status: TripStatus } | null>(null);
+  const loadsRef = useRef<Load[]>([]);
+  loadsRef.current = board.loads;
+
   /** Pull requests + offers from the shared database. */
   const refreshFromDb = useCallback(async () => {
     setBoardLoading(true);
     try {
       const remote = await fetchBoard();
-      setBoard((b) => ({
-        ...b,
-        loads: remote.loads,
-        bids: remote.bids.filter((bid) => isRealBid(bid.driverId)),
-      }));
+      setBoard((b) => {
+        // الطرف الآخر بدّل حالة الرحلة؟ نزامنو الرحلة المفتوحة مع القاعدة.
+        const live = b.request.loadId ? remote.loads.find((l) => l.id === b.request.loadId) : undefined;
+        const remoteStatus = live?.tripStatus as TripStatus | undefined;
+        const syncRequest =
+          live && remoteStatus && b.request.status !== "draft" && remoteStatus !== b.request.status;
+        if (live && remoteStatus) serverStatusRef.current = { loadId: live.id, status: remoteStatus };
+        return {
+          ...b,
+          loads: remote.loads,
+          bids: remote.bids.filter((bid) => isRealBid(bid.driverId)),
+          request: syncRequest
+            ? {
+                ...b.request,
+                status: remoteStatus!,
+                acceptedOffer: live!.acceptedOffer ?? b.request.acceptedOffer,
+              }
+            : b.request,
+        };
+      });
       setBoardError(null);
     } catch (err) {
       console.error("[hamoula] refreshBoard فشل", err);
@@ -636,7 +656,12 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
         void refreshFromDb();
       })
       .subscribe();
+    // احتياط: إلا التحديث المباشر ما وصلش، كنعاودو نجيبو كل 8 ثواني باش الطرفين يبقاو متزامنين.
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshFromDb().catch(() => {});
+    }, 8000);
     return () => {
+      window.clearInterval(poll);
       void supabase.removeChannel(channel);
     };
   }, [ready, sessionState, refreshFromDb]);
@@ -696,6 +721,10 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
   // Persist every lifecycle change of the active trip.
   useEffect(() => {
     if (!ready || !currentLoadId || tripStatus === "draft") return;
+    const fromServer = serverStatusRef.current;
+    if (fromServer && fromServer.loadId === currentLoadId && fromServer.status === tripStatus) return;
+    // الحالة المحفوظة فالجهاز هي نفسها اللي فالقاعدة؟ ما كاين ما يتكتب.
+    if (loadsRef.current.find((l) => l.id === currentLoadId)?.tripStatus === tripStatus) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -866,6 +895,8 @@ export function HamoulaProvider({ children }: { children: ReactNode }) {
     setBoard((b) => {
       const l = b.loads.find((x) => x.id === loadId);
       if (!l) return b;
+      // فتح الرحلة ماشي تغيير ديال الحالة — ما نعاودوش نكتبوها فالقاعدة.
+      serverStatusRef.current = { loadId: l.id, status: (l.tripStatus ?? "matched") as TripStatus };
       return {
         ...b,
         request: {

@@ -240,6 +240,25 @@ export function mapBirdFailureToOtpError(input: {
   return { code: "OTP_SEND_FAILED", message: "تعذر إرسال رمز التحقق." };
 }
 
+const SAFE_BIRD_CODES = new Set([
+  "incorrect_code", "expired", "attempts_exhausted", "NoNextChannel", "rate_limited",
+  "unauthorized", "forbidden", "not_found", "invalid_request", "validation_error",
+  "InvalidPhoneNumber", "ChannelNotAvailable", "QuotaExceeded", "Unauthorized", "Forbidden", "NotFound",
+]);
+
+/** Privacy-safe diagnostic: only HTTP status + allowlisted provider code. Never phone/OTP/key/body. */
+export function safeBirdDiagnostic(phase: string, status: number | null, payload?: unknown, category?: string) {
+  let providerCode = "unlisted";
+  const body = payload && typeof payload === "object" ? (payload as JsonRecord) : {};
+  const err = body["error"] && typeof body["error"] === "object" ? (body["error"] as JsonRecord) : {};
+  for (const c of [body["reason"], body["code"], err["code"]]) {
+    if (typeof c === "string" && SAFE_BIRD_CODES.has(c)) { providerCode = c; break; }
+  }
+  const entry = { event: "bird_verify_failure", phase, http_status: status, provider_code: status === null ? null : providerCode, category: category ?? (status === null ? "network_error" : "http_error") };
+  console.error(`[bird-verify] ${JSON.stringify(entry)}`);
+  return entry;
+}
+
 async function callBirdApi(args: {
   baseUrl: string;
   apiKey: string;
@@ -294,6 +313,7 @@ export async function requestBirdOtp(args: {
     if (result.status >= 200 && result.status < 300) {
       const id = parseVerificationId(result.payload);
       if (!id) {
+        safeBirdDiagnostic("request", result.status, undefined, "missing_verification_id");
         return {
           ok: false,
           error: { code: "OTP_SEND_FAILED", message: "تعذر بدء عملية التحقق." },
@@ -312,11 +332,14 @@ export async function requestBirdOtp(args: {
       };
     }
 
+    safeBirdDiagnostic("request", result.status, result.payload);
     return {
       ok: false,
       error: mapBirdFailureToOtpError({ status: result.status, payload: result.payload, phase: "request" }),
     };
-  } catch {
+  } catch (e) {
+    const name = e instanceof Error ? e.name : "";
+    safeBirdDiagnostic("request", null, undefined, name === "TimeoutError" || name === "AbortError" ? "timeout" : "network_error");
     return {
       ok: false,
       error: { code: "OTP_SEND_FAILED", message: "تعذر إرسال رمز التحقق." },

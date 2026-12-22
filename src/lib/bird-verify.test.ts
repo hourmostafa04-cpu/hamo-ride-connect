@@ -470,3 +470,32 @@ describe("createSupabaseSessionForVerifiedPhone bridge flow", () => {
     expect(JSON.stringify(result).includes("Hv2Bridge_v1_")).toBe(false);
   });
 });
+
+import { describe as d2, it as i2, expect as e2, vi as v2 } from "vitest";
+import { requestBirdOtp as req2 } from "./bird-verify";
+d2("safe Bird diagnostics", () => {
+  const run = async (fetchImpl: typeof fetch) => {
+    const spy = v2.spyOn(console, "error").mockImplementation(() => {});
+    const r = await req2({ phone: "+212600000000", language: "ar" as never, apiKey: "SECRETKEY", fetchImpl });
+    const out = spy.mock.calls.map((c) => c.join(" ")).join("\n");
+    spy.mockRestore();
+    return { r, out };
+  };
+  i2("logs status + allowlisted code only, no PII", async () => {
+    const { r, out } = await run((async () => new Response(JSON.stringify({ code: "Unauthorized", message: "bad key for +212600000000" }), { status: 401 })) as never);
+    e2(r.ok).toBe(false);
+    e2(out).toContain('"http_status":401');
+    e2(out).toContain('"provider_code":"Unauthorized"');
+    e2(out).not.toMatch(/212600000000|SECRETKEY|bad key/);
+  });
+  i2("unknown codes become unlisted", async () => {
+    const { out } = await run((async () => new Response(JSON.stringify({ code: "weird +212600000000" }), { status: 404 })) as never);
+    e2(out).toContain('"provider_code":"unlisted"');
+    e2(out).not.toContain("212600000000");
+  });
+  i2("network failure logs generic category", async () => {
+    const { out } = await run((async () => { throw new TypeError("fetch failed +212600000000"); }) as never);
+    e2(out).toContain('"category":"network_error"');
+    e2(out).not.toContain("212600000000");
+  });
+});

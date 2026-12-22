@@ -8,6 +8,7 @@ import { startRecording, micErrorMessage, type RecorderHandle } from "@/lib/audi
 import { transcribeVoiceNote } from "@/lib/transcribe.functions";
 import { fixDarijaWords } from "@/lib/darija-fix";
 import { digitizeSpokenNumbers } from "@/lib/darija-digits";
+import { createVoiceSession } from "@/lib/voice-session";
 
 export function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -69,6 +70,8 @@ export function useAiDictation(opts: {
   const [settling, setSettling] = useState(false);
   const handleRef = useRef<RecorderHandle | null>(null);
   const busyRef = useRef(false);
+  const sessionRef = useRef(createVoiceSession());
+  const tokenRef = useRef(0);
   const cbRef = useRef({ onText, onError, mode });
   cbRef.current = { onText, onError, mode };
 
@@ -76,11 +79,13 @@ export function useAiDictation(opts: {
   const finish = useCallback(async () => {
     const handle = handleRef.current;
     if (!handle || busyRef.current) return;
+    const token = tokenRef.current;
     busyRef.current = true;
     handleRef.current = null;
     setSettling(false);
     setLevel(0);
     const blob = await handle.stop();
+    if (!sessionRef.current.isCurrent(token)) return;
     if (!blob) {
       setState("idle");
       busyRef.current = false;
@@ -89,6 +94,8 @@ export function useAiDictation(opts: {
     }
     setState("processing");
     const { text, raw, error } = await transcribeBlob(blob, typeof cbRef.current.mode === "function" ? cbRef.current.mode() : cbRef.current.mode);
+    // Cancelled (or user typed) while transcribing: drop the late result.
+    if (!sessionRef.current.isCurrent(token)) return;
     setState("idle");
     busyRef.current = false;
     if (text) await cbRef.current.onText(text, raw || text);
@@ -98,6 +105,7 @@ export function useAiDictation(opts: {
   const start = useCallback(async () => {
     if (handleRef.current || busyRef.current) return;
     setSettling(false);
+    tokenRef.current = sessionRef.current.begin();
     try {
       handleRef.current = await startRecording({
         silenceMs,
@@ -118,6 +126,8 @@ export function useAiDictation(opts: {
   const stop = useCallback(() => void finish(), [finish]);
 
   const cancel = useCallback(() => {
+    sessionRef.current.invalidate();
+    busyRef.current = false;
     handleRef.current?.cancel();
     handleRef.current = null;
     setState("idle");

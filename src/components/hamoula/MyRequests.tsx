@@ -119,6 +119,7 @@ function RequestCard({
   onDecline: (b: Bid) => void;
 }) {
   const fr = useAppLanguage() === "fr";
+  const { openTrip } = useHamoula();
   const status = (load.tripStatus ?? "searching") as TripStatus;
   const active = ACTIVE.includes(status);
   return (
@@ -150,6 +151,7 @@ function RequestCard({
           <>
             <Link
               to="/tracking"
+              onClick={() => openTrip(load.id)}
               className="flex-1 rounded-xl bg-primary px-3 py-2 text-center text-sm font-extrabold text-primary-foreground"
             >
               {fr ? "Suivre la demande" : "تتبع الطلب"}
@@ -163,6 +165,18 @@ function RequestCard({
               <XCircle className="size-4" />
               {fr ? "Annuler" : "إلغاء"}
             </button>
+          </>
+        )}
+        {status === "delivered" && (
+          <>
+            <Link
+              to="/trip-details"
+              onClick={() => openTrip(load.id)}
+              className="flex-1 rounded-xl bg-primary px-3 py-2 text-center text-sm font-extrabold text-primary-foreground"
+            >
+              {fr ? "Détails et évaluation" : "تفاصيل وتقييم"}
+            </Link>
+            <ChatButton loadId={load.id} />
           </>
         )}
         <button

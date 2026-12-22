@@ -59,6 +59,7 @@ function ChatPage() {
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const myPhone = phoneKey(account?.phone ?? "");
+  const accountPhone = account?.phone ?? "";
   const load = useMemo(() => loads.find((l) => l.id === loadId) ?? null, [loads, loadId]);
   const acceptedBid = useMemo(
     () => bids.find((b) => b.loadId === loadId && b.status === "accepted") ?? null,
@@ -76,27 +77,46 @@ function ChatPage() {
   // The local board can be a few seconds behind after a bid is accepted on
   // the other device. Ask the database for authoritative chat access so the
   // accepted driver is not incorrectly blocked while local state catches up.
+  // Re-check every 3s until the database confirms (the accept may land a moment
+  // after the driver opens the chat, or the auth session may still be restoring).
   useEffect(() => {
     let cancelled = false;
-    if (!loadId || !account) {
+    let timer: number | undefined;
+    if (!loadId || !accountPhone) {
       setServerAllowed(false);
       return () => {
         cancelled = true;
       };
     }
     setServerAllowed(null);
-    void supabase
-      .rpc("can_access_chat_load", { _load_id: loadId })
-      .then(({ data, error }) => {
-        if (!cancelled) setServerAllowed(!error && data === true);
-      })
-      .catch(() => {
-        if (!cancelled) setServerAllowed(false);
-      });
+    let attempts = 0;
+    const check = async () => {
+      attempts += 1;
+      let ok = false;
+      try {
+        const { data: s } = await supabase.auth.getSession();
+        if (s.session) {
+          const { data, error } = await supabase.rpc("can_access_chat_load", { _load_id: loadId });
+          ok = !error && data === true;
+        }
+      } catch {
+        ok = false;
+      }
+      if (cancelled) return;
+      if (ok) {
+        setServerAllowed(true);
+        return;
+      }
+      // Keep "checking" for the first few tries instead of flashing "not allowed".
+      setServerAllowed((prev) => (prev === true ? true : attempts >= 3 ? false : null));
+      if (attempts < 40) timer = window.setTimeout(() => void check(), 3000);
+    };
+    void check();
     return () => {
       cancelled = true;
+      if (timer) window.clearTimeout(timer);
     };
-  }, [account, loadId]);
+  }, [accountPhone, loadId]);
 
   const allowed = Boolean(loadId) && (isShipper || isDriver || serverAllowed === true);
   const checkingAccess = Boolean(loadId && account) && serverAllowed === null && !isShipper && !isDriver;
@@ -119,8 +139,18 @@ function ChatPage() {
       setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
       markRead(loadId);
     });
+    // احتياط إلا التحديث المباشر تعطّل: نجيبو الرسائل الجديدة كل 5 ثواني.
+    const poll = window.setInterval(() => {
+      void fetchMessages(loadId)
+        .then((m) => {
+          if (!alive) return;
+          setMessages((prev) => (m.length === prev.length ? prev : m));
+        })
+        .catch(() => {});
+    }, 5000);
     return () => {
       alive = false;
+      window.clearInterval(poll);
       off();
     };
   }, [allowed, loadId, fr]);
